@@ -76,6 +76,11 @@
       <select id="modelPreset"></select></div>
     <div class="btns"><button id="applyPreset" class="green" data-i18n="applyPreset">Застосувати</button>
       <button id="redesignInternals" data-i18n="redesign">Перепроєктувати</button></div>
+    <div class="row"><label data-i18n="baffleType" for="baffleType">Бафль</label>
+      <select id="baffleType"><option value="plate" data-i18n="baffleTypePlate">Пластина на кутниках</option><option value="frame" data-i18n="baffleTypeFrame">Рама з труби, повітря вниз</option></select></div>
+    <div class="row"><label data-i18n="doorType" for="doorType">Дверцята</label>
+      <select id="doorType"><option value="strip" data-i18n="doorTypeStrip">Рама з планок</option><option value="tube" data-i18n="doorTypeTube">Рама з труби</option></select></div>
+    <div class="hint" data-i18n="newDesignHint">Рама з труби (бафль і дверцята) — конструкція прототипу WS-3. Її пораховано лише для корпусу 53×46×65 см і ще не перевірено в металі.</div>
     <div id="bomSummary" class="bom-summary"></div>
     <div class="hint" data-i18n="bomProdNote">Креслення SVG: допуски ISO 2768-mK / ISO 13920-BF, шви ISO 2553, теплові зазори (EN 1993-1-2). Розміри вільних деталей у BOM — уже з зазорами.</div>
     <div class="btns"><button id="exportBom" class="ghost" data-i18n="exportBom">BOM CSV ⤓</button>

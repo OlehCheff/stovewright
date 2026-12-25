@@ -1012,6 +1012,8 @@ function syncUI() {
   document.getElementById('operationMode').value = config.operation.mode;
   document.getElementById('viewMode').value = config.viewMode;
   document.getElementById('doorHingeSide').value = config.door.hingeSide;
+  document.getElementById('baffleType').value = config.baffle.type;
+  document.getElementById('doorType').value = config.door.type;
   document.getElementById('loadMode').value = config.testBurn.loadMode;
   document.getElementById('woodSpecies').value = config.testBurn.woodSpecies;
   document.getElementById('roomPurpose').value = config.room.purpose;
@@ -1046,7 +1048,7 @@ function syncGlass() {
   // Колір скла й вимір T скла без скла нічого не змінюють - теж вимкнені.
   for (const id of ['glassColor', 'glassTempC']) document.getElementById(id).disabled = !glass;
   const note = document.getElementById('intakeNote');
-  if (note) { note.dataset.i18n = glass ? 'intakeNote' : 'intakeNoteNoWash'; note.textContent = t(note.dataset.i18n); }
+  if (note) { note.dataset.i18n = glass ? 'intakeNote' : 'intakeNoteNoWash'; note.textContent = config.baffle.type === 'frame' ? t(note.dataset.i18n).replace(t('intakeStop'), t('intakeStopFrame')) : t(note.dataset.i18n); }
 }
 // Рядок режиму під перемикачем: усі три важелі Φ. Air-wash — головний (≈78 % відкритої
 // площі входів), тож без нього рядок вводив в оману; оновлюється й під час руху
@@ -1115,7 +1117,9 @@ function bindUI() {
       // Задній комір не влазить над поточним бафлем (підібраним під верхній
       // вихід) — перепідбираємо бафль: оптимізатор віддає перевагу кандидатам,
       // де комір фізично влазить. Якщо таких немає, лишиться REAR_OUTLET_NO_ROOM.
-      if (config.chimney.outlet === 'rear' && !rearOutletLayout(config).fits) designInternals(config);
+      // Рама з труби: висоту задає конструкція, а не вибір, тож рахуємо її щоразу - інакше після повернення на верхній
+      // вихід вона лишилась би опущеною. Маршрут на раму не впливає.
+      if ((path === 'outlet' && config.baffle.type === 'frame') || (config.chimney.outlet === 'rear' && !rearOutletLayout(config).fits)) designInternals(config);
       saveConfig(config); syncUI();
       rebuildStove(); renderPhysics();
       if (config.viewMode !== '3d') renderOverlaySVG();
@@ -1125,6 +1129,18 @@ function bindUI() {
     config.door.hingeSide = e.target.value === 'right' ? 'right' : 'left';
     normalizeConfig(config); saveConfig(config); rebuildStove();
   });
+  // Конструкція бафля й дверцят: інші деталі, інша топка й інший шлях газів, тож усю внутрішню геометрію рахуємо заново
+  // (як «Перепроєктувати»), зі «Скасувати».
+  for (const [id, part] of Object.entries({ baffleType: 'baffle', doorType: 'door' })) {
+    document.getElementById(id).addEventListener('change', (e) => {
+      const type = e.target.value;
+      withUndo('undoRedesign', () => {
+        config[part].type = type;
+        designInternals(normalizeConfig(config));
+        saveConfig(config); cache.clear(); syncUI(); rebuildStove(); renderPhysics(); applyViewMode();
+      });
+    });
+  }
   // «Застосувати» замінює габарити й внутрішню геометрію пресетом: без підтвердження
   // (дію явно обрано), але зі «Скасувати» на 9 с.
   document.getElementById('applyPreset').addEventListener('click', () => withUndo('undoPreset', () => {

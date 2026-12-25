@@ -34,7 +34,7 @@ export const DESIGN_TEMP_C = { baffle: 800, stainless: 800, firebrick: 700, body
 export const FIT_MM = {
   assembly: 1, brickMin: 2, board: 2, glassSide: 2.5, glassCutTol: 1,
   doorOverlapMin: 15, gasketRope: 10, railBearingMin: 10, flueSlip: 2, flueInsertMin: 50,
-  tubeHoleClear: 1, tubeAxialExtra: 2,
+  tubeHoleClear: 1, tubeAxialExtra: 2, trayBearingMin: 5,
 };
 
 // Зазор на бік для вільної деталі між двома холодними стінками: половина

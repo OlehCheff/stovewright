@@ -1,6 +1,9 @@
 // PhysicsModel v5 — оціночна airflow/thermal модель, не CFD і не сертифікація.
 import { EFFICIENCY_LOW_PCT, CREOSOTE_WARN_C, CREOSOTE_DANGER_C, CONNECTOR_MAX_CM, STEEL_THIN_MM, PHI_RICH_WARN, PHI_LEAN_INFO, PHI_TARGET } from './thresholds.js';
-import { OPERATION_PRESETS, rearOutletLayout, bottomIntakeGeometry, hasDoorGlass, INTAKE_MIN_STOP_PCT, INTAKE_SLOT_RATIO } from './config.js';
+import {
+  OPERATION_PRESETS, rearOutletLayout, bottomIntakeGeometry, hasDoorGlass, INTAKE_MIN_STOP_PCT, intakeSlotRatio, SECONDARY_AREA_PER_LITER_CM2,
+  isFrameBaffle, isTubeDoor, baffleEffectiveHeightCm, frameBaffleDesign, sizeFrameHoles, tubeDoorMaxCm, flueAxisZ,
+} from './config.js';
 
 // Розмір закладки (fillFactor) лежить в OPERATION_PRESETS (config.js), а не тут:
 // її звідти і так перекриває spread, тож колишній дубль був мертвим. burnFactor
@@ -222,6 +225,7 @@ export const PhysicsModel = {
   evaluate(config) {
     const mode = safeMode(config?.operation?.mode);
     const mc = { ...MODE_COEFF[mode], ...(OPERATION_PRESETS[mode] || {}) };
+    const frame = isFrameBaffle(config);
     const w = +config?.dimensions?.widthCm || 70;
     const d = +config?.dimensions?.depthCm || 55;
     const steelMm = +config?.materials?.steelThicknessMm || 5;
@@ -237,7 +241,7 @@ export const PhysicsModel = {
     // базового варіанта (верхній + «над піччю»): вона віддає тепло в кімнату
     // й водночас охолоджує гази перед вертикаллю.
     const roomPipeM = route === 'wall'
-      ? connectorM + (outlet === 'top' ? d * 0.3 / 100 + TOP_WALL_RISE_M : 0)
+      ? connectorM + (outlet === 'top' ? (frame ? d / 2 + flueAxisZ(config) : d * 0.3) / 100 + TOP_WALL_RISE_M : 0)
       : (outlet === 'rear' ? connectorM : 0);
     const routeBends = flueBends + outletTurns;
     const washAsSecondary = config?.combustion?.washAsSecondary !== false;
@@ -251,9 +255,12 @@ export const PhysicsModel = {
     const washGap = numOr(config?.airWash?.gapCm, 1.4);
     const washIntake = hasWash ? numOr(config?.airWash?.intakePct, 60) : 0;
     const washWidthPct = numOr(config?.airWash?.slotWidthPct, 94);
-    const baffleFlow = numOr(config?.baffle?.airflowPct, 55);
+    // Рама з труби: власної заслінки в неї немає (повітря дозує лише щілина під фасадом), тож шлях крізь неї відкритий
+    // повністю; висота топки - середня під нахиленим бафлем. Нових коефіцієнтів для неї НЕМАЄ: користь від повітря, що
+    // йде рівно вниз, ця модель не бачить.
+    const baffleFlow = frame ? 100 : numOr(config?.baffle?.airflowPct, 55);
     const baffleGap = numOr(config?.baffle?.frontGapCm, 6);
-    const baffleHeight = numOr(config?.baffle?.heightCm, 58);
+    const baffleHeight = frame ? baffleEffectiveHeightCm(config) : numOr(config?.baffle?.heightCm, 58);
     const baffleAngle = numOr(config?.baffle?.angleDeg, 6);
     const flame = numOr(config?.operation?.flameIntensity, 0.62);
     const thermal = config?.thermal || {};
@@ -288,7 +295,7 @@ export const PhysicsModel = {
     // Фізичні площі проходів, а не тільки UI-відсотки.
     const primaryOpeningAreaCm2 = circleArea(+config?.primaryAir?.holeDiameterCm || 1.2) * (+config?.primaryAir?.holeCount || 8) * primaryPct / 100;
     const secondaryOpeningAreaCm2 = circleArea(+secondary.holeDiameterCm || 0.7) * (+secondary.holeCount || 10) * (baffleFlow / 100);
-    const doorWidth = Math.max(20, Math.min(+config?.door?.widthCm || 42, w - steelCm * 4));
+    const doorWidth = Math.max(20, Math.min(+config?.door?.widthCm || 42, isTubeDoor(config) ? tubeDoorMaxCm(config).w : w - steelCm * 4));
     const slotWidthCm = hasWash ? doorWidth * washWidthPct / 100 : 0;
     const airWashOpeningAreaCm2 = slotWidthCm * washGap * washIntake / 100;
     // Tertiary: окремі дрібні отвори у найгарячішій зоні (фінальне догорання CO).
@@ -321,7 +328,7 @@ export const PhysicsModel = {
       : (intake.buildable ? 0 : secondaryOpeningAreaCm2);
 
     // λ із площ (див. AIR_OPEN_REF). Вторинний шлях: отвори (× заслінка
-    // baffle.airflowPct) і щілина повзуна (INTAKE_SLOT_RATIO × площі отворів ×
+    // baffle.airflowPct) і щілина повзуна (intakeSlotRatio × площі отворів ×
     // положення повзуна) стоять ПОСЛІДОВНО, тож опори 1/A² додаються — так само,
     // як у secondaryPathAreaCm2, але без каналу під днищем (його фіксована
     // частина на λ не впливає: тест на нейтральність каналу лишається чинним).
@@ -331,8 +338,9 @@ export const PhysicsModel = {
     // Блок стоїть ПЕРЕД тягою: λ і потужність потрібні для витрати газу (ṁ), від
     // якої залежить охолодження труби (k), а отже й тяга. Сама λ від тяги не залежить.
     const secondaryHolesCm2 = circleArea(+secondary.holeDiameterCm || 0.7) * (+secondary.holeCount || 10);
+    const slotRatio = intakeSlotRatio(config);
     const secondarySeriesCm2 = (damper, slider) => (damper > 0 && slider > 0)
-      ? secondaryHolesCm2 / Math.sqrt(1 / damper ** 2 + 1 / (INTAKE_SLOT_RATIO * slider) ** 2) : 0;
+      ? secondaryHolesCm2 / Math.sqrt(1 / damper ** 2 + 1 / (slotRatio * slider) ** 2) : 0;
     const secondaryAirAreaCm2 = secondarySeriesCm2(baffleFlow / 100, clamp(secondaryPct, 0, 100) / 100);
     const primaryFullCm2 = circleArea(+config?.primaryAir?.holeDiameterCm || 1.2) * (+config?.primaryAir?.holeCount || 8);
     const airOpenCm2 = primaryOpeningAreaCm2 + secondaryAirAreaCm2 + airWashOpeningAreaCm2 + tertiaryAreaCm2;
@@ -405,11 +413,12 @@ export const PhysicsModel = {
     const secondaryDemandCm2 = clamp(fireboxLiters * 0.006, 0.4, 2.0);
     const secondaryCoverage = clamp(secondaryTotalAreaCm2 / secondaryDemandCm2, 0, 1.5);
     const airWashCoverage = clamp(airWashOpeningAreaCm2 / Math.max(doorWidth * 0.9, 1), 0, 1.5);
-    const bafflePreheatBonus = baffleHeightNorm * 25 + baffleAngleNorm * 15;
+    // Рама: ні бонусу, ні штрафу за нахил (коефіцієнт підібрано під пластину).
+    const bafflePreheatBonus = baffleHeightNorm * 25 + (frame ? 0 : baffleAngleNorm * 15);
     const secondaryPreheatC = clamp(20 + (+secondary.preheatLengthCm || 55) * 1.9 + flame * 95 + bafflePreheatBonus, 60, 420);
     const airWashPreheatC = hasWash ? clamp(20 + (+airWash.preheatLengthCm || 45) * 1.7 + flame * 65, 50, 340) : 0;
     const equivalenceRatio = 1 / lambda;
-    const staging = clamp((secondaryPct - 20) * 0.06 + (baffleFlow - 50) * 0.04, -4, +5);
+    const staging = clamp((secondaryPct - 20) * 0.06 + (frame ? 0 : (baffleFlow - 50) * 0.04), -4, +5);
     const draftBonus = (clamp(flueH / 5, 0.7, 1.4) - 1) * 6;
 
     // Thermal architecture: a hotter insulated firebox, a defined gas path,
@@ -530,7 +539,7 @@ export const PhysicsModel = {
     // воно писало б «Слабка тяга (8 Па)». Для overnight поріг нижчий (DRAFT_WEAK_OVERNIGHT_PA).
     if (round(draftPa, 1) < (mode === 'overnight' ? DRAFT_WEAK_OVERNIGHT_PA : DRAFT_WEAK_PA))
       warnings.push({ level: 'warn', code: 'DRAFT_WEAK', message: `Слабка тяга (${round(draftPa, 1)} Па): збільшіть висоту/Ø димоходу або інтенсивність.` });
-    if (baffleGap > 12)
+    if (!frame && baffleGap > 12)
       warnings.push({ level: 'info', code: 'BAFFLE_GAP', message: 'Великий передній зазор бафля — гази йдуть повз догорання.' });
     if (secondaryCoverage < 0.62 && mode !== 'overnight')
       warnings.push({ level: 'warn', code: 'SECONDARY_RESTRICTED', message: 'Замала площа secondary-отворів для обʼєму топки.' });
@@ -576,7 +585,10 @@ export const PhysicsModel = {
     // потрібно підняти вище цього значення, щоб побачити попередження.
     // Механічний упор повзуна нижнього входу: нижче 20 % вторинне горіння
     // задихається навіть тоді, коли модель ще показує прийнятний λ.
-    if (intake.buildable && secondaryPct < INTAKE_MIN_STOP_PCT)
+    // Засувка повітря бафля (рама) упору не має: на затвердженому кресленні лише позначки, тож і порада інша.
+    if (intake.buildable && intake.square && secondaryPct < INTAKE_MIN_STOP_PCT)
+      warnings.push({ level: 'warn', code: 'SECONDARY_SLIDE_LOW', message: `Засувку повітря бафля відкрито на ${round(secondaryPct, 0)} % (менше ${INTAKE_MIN_STOP_PCT} %): вторинне горіння задихається (дим, креозот). Відкрийте її більше.` });
+    if (intake.buildable && !intake.square && secondaryPct < INTAKE_MIN_STOP_PCT)
       warnings.push({ level: 'warn', code: 'SECONDARY_INTAKE_LOW', message: `Повзун нижнього входу secondary ${round(secondaryPct, 0)} % < ${INTAKE_MIN_STOP_PCT} %: вторинне горіння задихається (дим, креозот). На печі поставте механічний упор ${INTAKE_MIN_STOP_PCT} %.` });
     if (catalystEnabled && !catalystActive)
       warnings.push({ level: 'info', code: 'CATALYST_COLD', message: `Каталізатор не прогрітий (${round(combustionTempC, 0)}°C < ${round(catalystLightoffC, 0)}°C) — байпас відкрито.` });
@@ -726,9 +738,26 @@ export function pickBaffleCandidate(pool) {
   return { score: win.score, config: win.config, result: win.result };
 }
 
+// Рама з труби: форму задає конструкція, а не перебір, тож кандидат один. Задній вихід: спершу рахуємо піч без нього
+// (звідти найбільший можливий Ø труби), потім опускаємо раму під комір саме цього Ø - результат не залежить від Ø,
+// що був у конфігу раніше.
+function designFrame(config, prepare) {
+  const candidate = structuredClone(config);
+  const place = (collarR) => {
+    Object.assign(candidate.baffle, frameBaffleDesign(candidate, SECONDARY_AREA_PER_LITER_CM2, collarR));
+    Object.assign(candidate.secondaryAir, sizeFrameHoles(candidate, SECONDARY_AREA_PER_LITER_CM2));
+    if (prepare) prepare(candidate);
+  };
+  place(0);
+  if (candidate.chimney?.outlet === 'rear') place((+candidate.chimney.diameterCm || 15) / 2 * 1.08);
+  const result = PhysicsModel.evaluate(candidate);
+  return { score: result.metrics.efficiencyPct, config: candidate, result };
+}
+
 // prepare(candidate) — необовʼязковий хук, що доводить залежні від бафла поля
 // (напр. діаметр труби в autodesign) до узгодженого стану перед оцінкою.
 export function optimizeConfig(config, prepare) {
+  if (isFrameBaffle(config)) return designFrame(config, prepare);
   // Окремо тримаємо кандидатів, у яких задній комір ФІЗИЧНО влазить
   // між бафлем і кришкою. Фільтрувати можна лише ПІСЛЯ prepare(): комір
   // залежить від діаметра труби, який prepare і рахує (варіант із обмеженням

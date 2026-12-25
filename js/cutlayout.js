@@ -17,6 +17,17 @@ export const SHEET_PITCH_GAP_MM = 500;   // зазор між аркушами �
 export const HOLE_EDGE_MIN_MM = 2;       // мінімальна перемичка отвір-край і отвір-отвір
 export const ELLIPSE_SEGMENTS = 72;      // еліпс пишеться як 72-кутник (у R12 немає сутності ELLIPSE); найбільший овал primary відхиляється до 0.06 мм (36-кутник - до 0.22 мм)
 
+// Щілина із заокругленими кінцями (type 'slot', центр + повні ширина й висота): замкнений ряд точок, по 36 відрізків на
+// півколо (відхилення від дуги до 0.01 мм при радіусі 10 мм). Довга сторона - будь-яка (деталь могли повернути).
+export function slotPoints(f, seg = 36) {
+  const r = Math.min(f.w, f.h) / 2, ex = f.w / 2 - r, ey = f.h / 2 - r, wide = f.w >= f.h;
+  return Array.from({ length: 2 * (seg + 1) }, (_, i) => {
+    const end = i <= seg ? 1 : -1, k = i <= seg ? i : i - seg - 1;
+    const a = (wide ? -Math.PI / 2 : 0) + (end > 0 ? 0 : Math.PI) + Math.PI * k / seg;
+    return [f.cx + end * ex + r * Math.cos(a), f.cy + end * ey + r * Math.sin(a)];
+  });
+}
+
 // Пріоритет отворів при перекритті: менший номер лишається.
 const FEATURE_PRIORITY = { rearOutlet: 0, cleanout: 1 };
 
@@ -116,20 +127,22 @@ function layoutWith(parts, opts, orient) {
         warnings.push({ code: 'OVERSIZE', no: p.no, text: `WARN ${label} does not fit sheet ${LEN}x${WID} (usable ${LEN - 2 * M}x${WID - 2 * M}): ${W}x${H} mm t${p.tMm}` });
         continue;
       }
-      items.push({ no: p.no, copy, qty, label, name: p.name, tMm: p.tMm, W, H, rotated, features: feats });
+      items.push({ no: p.no, copy, qty, label, name: p.name, tMm: p.tMm, stainless: p.stainless === true, W, H, rotated, features: feats });
     }
   }
 
-  // Групи за товщиною (за зростанням); у групі: висота спадно, ширина спадно, номер, копія.
-  const thicknesses = [...new Set(items.map((i) => i.tMm))].sort((a, b) => a - b);
+  // Групи за товщиною (за зростанням), нержавійка - окремо після звичайної сталі тієї самої товщини; у групі: висота
+  // спадно, ширина спадно, номер, копія.
+  const thicknesses = [...new Set(items.map((i) => i.tMm))].sort((a, b) => a - b).flatMap((t) => [[t, false], [t, true]]);
   const sheets = [];
-  for (const t of thicknesses) {
-    const group = items.filter((i) => i.tMm === t)
+  for (const [t, ss] of thicknesses) {
+    const group = items.filter((i) => i.tMm === t && i.stainless === ss)
       .sort((a, b) => b.H - a.H || b.W - a.W || a.no - b.no || a.copy - b.copy);
     let sheet = null, x = M, y = M, shelfH = 0;
     const newSheet = () => {
       const index = sheets.length + 1;
       sheet = { index, tMm: t, x0: (index - 1) * (LEN + PITCH), y0: 0, wMm: LEN, hMm: WID, placements: [], usedAreaMm2: 0 };
+      if (ss) sheet.stainless = true;
       sheets.push(sheet); x = M; y = M; shelfH = 0;
     };
     for (const it of group) {
@@ -142,6 +155,13 @@ function layoutWith(parts, opts, orient) {
       const h = round(Math.max(2.5, Math.min(15, Math.max(3, 0.2 * Math.min(it.W, it.H)))), 1);
       let markH = h;
       if (it.label.length * 0.8 * markH > it.W - 8) markH = round(Math.max(2.5, (it.W - 8) / (it.label.length * 0.8)), 1);
+      // Дуже дрібна деталь (упор під скло 20×8 мм «стоячи»): напис ще менший, але всередині контуру.
+      if (it.label.length * 0.8 * markH > it.W) markH = Math.floor((it.W - 1) / (it.label.length * 0.8) * 10) / 10;
+      // Лінія згину проходить крізь напис, а праворуч від неї він не вміщується: зменшуємо напис під вільне місце.
+      for (const f of it.features) {
+        const room = it.W - 0.5 - f.x1Mm - 2;
+        if (f.type === 'line' && f.x1Mm === f.x2Mm && f.x1Mm > 3 && f.x1Mm < 5 + it.label.length * 0.8 * markH && it.label.length * 0.8 * markH > room && room >= it.label.length * 1.6) markH = Math.floor(room / (it.label.length * 0.8) * 10) / 10;
+      }
       // Відступ мітки від лівого краю 4 мм. У 'tall' вузька деталь стоїть (її ширина по X мала), тож відступ зменшується, щоб текст
       // лишився всередині контуру; у 'long' лівий відступ завжди 4 мм (як у раунді 1).
       const textW = it.label.length * 0.8 * markH;

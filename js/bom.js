@@ -2,14 +2,15 @@
 // Розміри деталей рахуються за тими ж формулами, що й у stove-builder.js,
 // щоб специфікація збігалася з 3D-моделлю 1:1.
 import { PhysicsModel } from './physics-model.js';
-import { doorOpening, DOOR_OVERLAP_CM, rearOutletLayout, cleanoutPortLayout, primaryOvalLayout, bottomIntakeGeometry, secondaryDamperLayout, secondaryRiserLayout, airWashLayout, AIR_WASH_BEND_R_CM, AIR_WASH_RIB_H_CM, hasDoorGlass, doorGlassSize, smokeHoodY, secondaryHolePattern, baffleAngleSizeCm, INTAKE_MIN_STOP_PCT, LEG_SIZE_CM } from './config.js';
+import { doorOpening, DOOR_OVERLAP_CM, rearOutletLayout, cleanoutPortLayout, primaryOvalLayout, intakeSlideLayout, bottomIntakeGeometry, secondaryDamperLayout, secondaryRiserLayout, airWashLayout, AIR_WASH_BEND_R_CM, AIR_WASH_RIB_H_CM, hasDoorGlass, doorGlassSize, smokeHoodY, secondaryHolePattern, baffleAngleSizeCm, INTAKE_MIN_STOP_PCT, LEG_SIZE_CM, TUBE_DOOR, isFrameBaffle, isTubeDoor, baffleFrameLayout, frameLiningLayout, flueAxisZ, legFootprints, doorCenterY } from './config.js';
+import { NAME_EN_FRAME, addFrameWelds, addTubeDoorWelds, addFrameFits, addFrameBaffleParts, addFrameLiningParts, addTubeDoorParts, addIntakeSlideParts, addTubeGateParts, tubeGateNote } from './bom-frame.js';
 import {
   ISO2768_M, ISO13920_B, tolFor, steelStrain, stainlessStrain, fireclayStrain,
   DESIGN_TEMP_C, FIT_MM, gapPerSideMm, filletA, stitch, weldSymbolSVG, ceilTo,
 } from './production.js';
 import { PROD_TXT, STR } from './i18n.js';
 import { safetyShortLines, safetyDxfNote, dxfAscii } from './safety.js';
-import { buildCutLayout, ELLIPSE_SEGMENTS } from './cutlayout.js';
+import { buildCutLayout, ELLIPSE_SEGMENTS, slotPoints } from './cutlayout.js';
 import { BLANK_ALLOWANCE, BLANK_ALLOWANCE_PCT } from './thresholds.js';
 
 const round = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
@@ -53,6 +54,7 @@ const NAME_EN = {
   'Комір заднього виходу': 'Rear flue collar', 'Горизонтальний патрубок': 'Horizontal connector',
   'Трійник 90° з ревізією': '90° tee with cleanout',
   'Горизонталь до стінного димоходу': 'Horizontal run to wall chimney', 'Коліно 90°': '90° elbow',
+  ...NAME_EN_FRAME,
 };
 function translateNote(s, lang) {
   if (lang !== 'en' || !s) return s;
@@ -67,9 +69,11 @@ function translateNote(s, lang) {
     .replace(/у корпусі перед трубою/g, 'in housing, ahead of the tube')
     .replace(/см/g, 'cm').replace(/мм/g, 'mm');
 }
+const NOTE_LINE_CHARS = 115; // найдовший рядок вказівок, що вміщується в панель креслення
 function translateMat(s, lang) {
   if (lang !== 'en') return s;
-  return s.replace(/сталь/g, 'steel').replace(/шамот/g, 'firebrick').replace(/скло/g, 'glass')
+  return s.replace(/легка цегла \(муліт\)/g, 'light brick (mullite)').replace(/вогнетривкий шнур/g, 'fire rope').replace(/вогнетривка стрічка/g, 'fire tape').replace(/(\d),(\d)/g, '$1.$2')
+    .replace(/сталь/g, 'steel').replace(/шамот/g, 'firebrick').replace(/скло/g, 'glass')
     .replace(/вермикуліт/g, 'vermiculite').replace(/нерж\.?/g, 'stainless').replace(/каталізатор/g, 'catalyst media')
     .replace(/профіль/g, 'profile').replace(/покупна/g, 'purchased').replace(/мм/g, 'mm');
 }
@@ -87,9 +91,10 @@ export function bomGeometry(cfg) {
   const innerW = Math.max(10, w - steelCm * 2), innerD = Math.max(10, d - steelCm * 2);
   const { doorW, doorH, openingW, openingH, openingBottom, openingTop, sideW } = doorOpening(cfg, steelCm);
   const frameT = cfg.door.frameThicknessCm;
-  const baffleGap = Math.min(cfg.baffle.frontGapCm, innerD * 0.45);
+  const frameLining = isFrameBaffle(cfg) ? frameLiningLayout(cfg) : null;
+  const baffleGap = frameLining ? baffleFrameLayout(cfg).passage : Math.min(cfg.baffle.frontGapCm, innerD * 0.45);
   const baffleDepth = Math.max(8, innerD - baffleGap);
-  const chimR = cfg.chimney.diameterCm / 2, chimZ = -d * 0.2, collarR = chimR * 1.08;
+  const chimR = cfg.chimney.diameterCm / 2, chimZ = flueAxisZ(cfg), collarR = chimR * 1.08;
   const flueBellBottom = Math.min(h - steelCm * 2, Math.max(cfg.baffle.heightCm + steelCm * 4, h * 0.55));
   const flueBellH = Math.max(6, (h - steelCm) - flueBellBottom);
   const frontStrip = (d / 2 - chimZ) - collarR - steelCm;
@@ -103,8 +108,8 @@ export function bomGeometry(cfg) {
   const tubeLen = secondaryHolePattern(cfg).tubeLenCm;
   const tertLen = Math.max(14, innerW * 0.8);
   const cw = Math.max(10, w - steelCm * 2), cd = Math.max(10, d - steelCm * 2);
-  const linerTopY = Math.max(steelCm * 4, Math.min(h - steelCm * 2 - insT, cfg.baffle.heightCm - steelCm));
-  const brickH = Math.max(10, linerTopY - steelCm - insT - brickT);
+  const linerTopY = frameLining ? baffleFrameLayout(cfg).linerTopY : Math.max(steelCm * 4, Math.min(h - steelCm * 2 - insT, cfg.baffle.heightCm - steelCm));
+  const brickH = frameLining ? frameLining.sideBrick.h : Math.max(10, linerTopY - steelCm - insT - brickT);
   const isRear = cfg.chimney.outlet === 'rear';
   const rl = rearOutletLayout(cfg);
   return {
@@ -114,13 +119,14 @@ export function bomGeometry(cfg) {
   };
 }
 
+// Нова конструкція (рама бафля, дверцята з труби) має власні групи замість кутників, газоходів, стояків і люка.
 // План швів (виробничий шар G): 12 фіксованих груп ISO 2553, ID не
 // перенумеровуються, коли групи немає (наприклад, немає ніжок). byPart —
 // довжина шва на 1 деталь (укр. ключ назви, як у buildBOM) — джерело
 // поля weldCm у BOM замість старого хардкоду "повний периметр панелі"
 // (кожне спільне ребро рахувалось двічі, завищення ~2.1×).
 export function buildWeldPlan(cfg) {
-  const g = bomGeometry(cfg);
+  const g = bomGeometry(cfg), frame = isFrameBaffle(cfg);
   const t = g.steelMm;
   const aShell = filletA(t);
   const rows = [];
@@ -155,18 +161,25 @@ export function buildWeldPlan(cfg) {
   add({ key: 'collar', type: 'fillet', a: filletA(Math.min(t, 3)), allAround: true, lengthCm: Math.PI * g.collarR * 2 });
   // W4 — внутрішня труба ↔ верх (зсередини), кругом; лише у верхнього виходу
   // (у заднього кришка суцільна — внутрішньої труби немає, group.lengthCm=0).
-  if (!g.isRear) own('Внутрішня димова труба (flue bell)', Math.PI * g.chimR * 2.12 + g.flueBellH);
-  add({ key: 'bell', type: 'fillet', a: 3, allAround: true, lengthCm: g.isRear ? 0 : Math.PI * g.chimR * 2.12 });
+  if (!frame) {
+    if (!g.isRear) own('Внутрішня димова труба (flue bell)', Math.PI * g.chimR * 2.12 + g.flueBellH);
+    add({ key: 'bell', type: 'fillet', a: 3, allAround: true, lengthCm: g.isRear ? 0 : Math.PI * g.chimR * 2.12 });
+  }
   // W5 — поздовжній шов вальцьованої труби (flue bell + димохід)
-  add({ key: 'tubeSeam', type: 'butt-I', s: 3, lengthCm: (g.isRear ? 0 : g.flueBellH) + cfg.chimney.heightCm });
+  add({ key: 'tubeSeam', type: 'butt-I', s: 3, lengthCm: (g.isRear || frame ? 0 : g.flueBellH) + cfg.chimney.heightCm });
   // W6 — ніжки 50×50 ↔ днище, кругом
   if (g.legH > 0) { own('Ніжки 50×50', 20); add({ key: 'legs', type: 'fillet', a: 3, allAround: true, lengthCm: 4 * 20 }); }
   // W7 — кути рами дверцят, з двох боків
+  if (isTubeDoor(cfg)) addTubeDoorWelds(cfg, g.steelCm, own, add);
+  else {
   own('Дверцята — планки рами верт. (Л/П)', 4 * g.frameT);
   add({ key: 'doorFrame', type: 'fillet', a: 3, sides: 'both', lengthCm: 8 * g.frameT });
   // W8 — петлі ↔ корпус і рама
   own('Петля дверцят (кріплення + втулка)', 4 * 6);
   add({ key: 'hinges', type: 'fillet', a: 3, sides: 'both', lengthCm: 2 * 4 * 6 });
+  }
+  if (frame) addFrameWelds(cfg, own, add);
+  else {
   // W9 — уголки бафля ↔ бічні стінки, переривчасто
   const st9 = stitch(g.angleLen * 10);
   own('Уголки бафля (Л/П, 2 шт)', st9.weldMm / 10);
@@ -177,20 +190,25 @@ export function buildWeldPlan(cfg) {
   own('Димова полиця', shelf.weldMm / 10);
   own('Задня перепускна стінка', rear.weldMm / 10);
   add({ key: 'gasPath', type: 'fillet', a: 3, stitch: shelf, lengthCm: (shelf.weldMm + rear.weldMm) / 10 });
-  // W11 — повітряні канали (secondary стояки, air-wash козирок) — суцільно, герметично
-  const riserL = secondaryRiserLayout(cfg).lenCm;
+  }
+  // W11 — повітряні канали (secondary стояки, air-wash козирок) — суцільно, герметично. Рама: стояки вже у frameTubes.
+  const riserL = frame ? 0 : secondaryRiserLayout(cfg).lenCm;
   const wash = airWashLayout(cfg, cfg.materials.steelThicknessMm / 10);
   const washShelfSeam = wash ? wash.hoodWCm : 0;                             // край полиці козирка ↔ передня панель над щілиною
-  const washSideSeams = wash ? 2 * (wash.sideWCm + 2 * wash.sideHCm) : 0;    // кожна боковинка: ↔ полиця, ↔ стінка козирка, ↔ передня панель
-  own('Secondary стояки (Л/П)', 2 * riserL);
+  // Кожна боковинка: ↔ полиця, ↔ стінка козирка, ↔ передня панель. Дверцята з труби: лише нижні 25 мм двох бокових країв,
+  // бо отвір осі стоїть за 2-3 мм від решти країв і шов заклинив би вісь.
+  const washSideSeams = !wash ? 0 : isTubeDoor(cfg) ? 2 * 2 * TUBE_DOOR.washSideWeldCm : 2 * (wash.sideWCm + 2 * wash.sideHCm);
+  if (!frame) own('Secondary стояки (Л/П)', 2 * riserL);
   if (wash) { // дверцята без скла: швів козирка немає
     own('Air-wash козирок (гнутий)', washShelfSeam);
-    own('Air-wash козирок — боковинки (Л/П)', washSideSeams);
+    own('Air-wash козирок — боковинки (Л/П)', isTubeDoor(cfg) ? washSideSeams / 2 : washSideSeams);
   }
-  add({ key: 'airDucts', type: 'fillet', a: 3, lengthCm: 2 * 2 * riserL + washShelfSeam + washSideSeams });
+  if (!frame || wash) add({ key: 'airDucts', type: 'fillet', a: 3, lengthCm: 2 * 2 * riserL + washShelfSeam + washSideSeams });
   // W12 — люк чистки ↔ корпус, кругом
-  own('Люк чистки + кришка', Math.PI * 8.2);
-  add({ key: 'cleanout', type: 'fillet', a: 3, allAround: true, lengthCm: Math.PI * 8.2 });
+  if (!frame) {
+    own('Люк чистки + кришка', Math.PI * 8.2);
+    add({ key: 'cleanout', type: 'fillet', a: 3, allAround: true, lengthCm: Math.PI * 8.2 });
+  }
   const totalCm = rows.reduce((s, r) => s + r.lengthCm, 0);
   return { rows, byPart, partRef, aShell, totalM: round(totalCm / 100, 1) };
 }
@@ -203,9 +221,11 @@ export function buildFitPlan(cfg) {
   const g = bomGeometry(cfg);
   const tBaffle = DESIGN_TEMP_C.baffle;
   const epsB = steelStrain(tBaffle), epsSS = stainlessStrain(DESIGN_TEMP_C.stainless), epsBr = fireclayStrain(DESIGN_TEMP_C.firebrick);
-  const ID = { baffle: 'F1', rail: 'F2', baffleRear: 'F3', board: 'F4', tube: 'F5', tertiary: 'F6', brick: 'F7', glass: 'F8', door: 'F9', flue: 'F10' };
-  const rows = [];
+  const ID = { baffle: 'F1', rail: 'F2', baffleRear: 'F3', board: 'F4', tube: 'F5', tertiary: 'F6', brick: 'F7', glass: 'F8', door: 'F9', flue: 'F10', frameWidth: 'F11', frameTray: 'F12' };
+  const rows = [], frame = isFrameBaffle(cfg);
   const add = (r) => rows.push({ id: ID[r.key], status: 'ok', ...r });
+  if (frame) addFrameFits(cfg, add);
+  else {
   const Lb = round(g.innerW * 10, 0);
   const gB = gapPerSideMm(Lb, epsB);
   add({ key: 'baffle', lengthMm: Lb, tempC: tBaffle, growthMm: round(Lb * epsB, 1), gapMm: gB, cutMm: round(Lb - 2 * gB, 0) });
@@ -224,11 +244,13 @@ export function buildFitPlan(cfg) {
   if (g.refrT > 0) add({ key: 'board', lengthMm: Lb, gapMm: FIT_MM.board, cutMm: round(Lb - 2 * FIT_MM.board, 0) });
   const Lt = round(g.tubeLen * 10, 0);
   add({ key: 'tube', lengthMm: Lt, tempC: DESIGN_TEMP_C.stainless, growthMm: round(Lt * epsSS, 1), floatMm: ceilTo(Lt * epsSS + FIT_MM.tubeAxialExtra, 0.5), holeMm: 32 + FIT_MM.tubeHoleClear });
+  }
   if (cfg.combustion && cfg.combustion.tertiary && cfg.combustion.tertiary.enabled) {
     const L3 = round(g.tertLen * 10, 0);
     add({ key: 'tertiary', lengthMm: L3, tempC: DESIGN_TEMP_C.stainless, growthMm: round(L3 * epsSS, 1), floatMm: ceilTo(L3 * epsSS + FIT_MM.tubeAxialExtra, 0.5), holeMm: 16 + FIT_MM.tubeHoleClear });
   }
-  const Lbr = round(Math.max(g.cw - 2 * g.insT, g.cd - 2 * g.insT) * 10, 0);
+  const lining = frame ? frameLiningLayout(cfg) : null;
+  const Lbr = round((lining ? Math.max(lining.floorBrick.w, lining.sideBrick.w) : Math.max(g.cw - 2 * g.insT, g.cd - 2 * g.insT)) * 10, 0);
   add({ key: 'brick', lengthMm: Lbr, tempC: DESIGN_TEMP_C.firebrick, growthMm: round(Lbr * epsBr, 1), gapMm: Math.max(FIT_MM.brickMin, gapPerSideMm(Lbr, epsBr, 0.5)) });
   if (hasDoorGlass(cfg)) add({ key: 'glass', gapMm: FIT_MM.glassSide, tolMm: FIT_MM.glassCutTol });
   // Дверцята: перекриття отвору вже 15 мм/бік (config.js:DOOR_OVERLAP_CM,
@@ -264,6 +286,7 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
   // Номінальна геометрія тут і в 3D (stove-builder.js) лишається 1:1;
   // вільні деталі (бафль, refractory-плита, шамот) отримують виробничий
   // розмір = номінал − теплові зазори (buildFitPlan).
+  const frame = isFrameBaffle(cfg);
   const weldPlan = buildWeldPlan(cfg);
   const fitPlan = buildFitPlan(cfg);
   const fitByKey = Object.fromEntries(fitPlan.rows.map(r => [r.key, r]));
@@ -271,6 +294,8 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
   const parts = [];
   const densityOf = (mat) => {
     if (mat === 'шамот') return 0.0021;                 // шамот ~2.1 г/см³
+    if (mat.includes('легка цегла')) return 0.0007;     // муліт ~0.55-0.8 г/см³ (припущення)
+    if (/шнур|стрічка/.test(mat)) return 0.0004;            // керамічний шнур ~0.4 г/см³ (припущення)
     if (mat.includes('скло')) return 0.0025;            // скло ~2.5 г/см³
     if (mat.includes('vermiculite') || mat.includes('CFB')) return 0.0005; // вермикуліт/CFB ~0.5 г/см³
     return 0.00785;                                     // сталь 7.85 г/см³
@@ -302,6 +327,7 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
       // після останнього add().
       tMm: round(tCm * 10, 2), flat: flat === true, cutFromSheet: (kind === 'sheet' || flat === true) && METAL_RX.test(mat), features: [],
     };
+    if (part.cutFromSheet && /нерж/.test(mat)) part.stainless = true; // у DXF нержавійка - на окремих аркушах
     parts.push(part);
     return part;
   };
@@ -337,7 +363,9 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
     add('Верх — задня смуга', 1, w, rearStrip, steelCm, `сталь ${steelMm} мм`, '', 'sheet', 2 * (w + rearStrip));
     add('Верх — бічні смуги (Л/П)', 2, midW, collarR * 2, steelCm, `сталь ${steelMm} мм`, '', 'sheet', 2 * (midW + collarR * 2));
   }
-  // Дверцята — рама з 4 окремих планок
+  // Дверцята — рама з 4 окремих планок (або нова конструкція з труби, js/bom-frame.js)
+  if (isTubeDoor(cfg)) addTubeDoorParts(cfg, steelCm, add, lang, fitByKey.glass);
+  else {
   const frameSide = Math.max(2, doorH - frameT * 2);
   add('Дверцята — планки рами гориз. (верх/низ)', 2, doorW, frameT, frameT, 'сталь', '', 'bar');
   add('Дверцята — планки рами верт. (Л/П)', 2, frameSide, frameT, frameT, 'сталь', '', 'bar');
@@ -356,6 +384,9 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
   add('Петля дверцят (кріплення + втулка)', 2, 2.4, 6, 2.4, 'сталь', 'Ø12 мм, покупна/токарка', 'purchased');
   add('Пружинна ручка-спіраль', 1, 14, 2.2, 2.2, 'сталь Ø8', 'кручена, Ø8 мм', 'purchased');
   add('Засувка дверцят (клямка)', 1, 8, 3, 0.6, 'сталь', 'з зачепом', 'purchased');
+  }
+  if (frame) addFrameBaffleParts(cfg, add, lang, fitByKey);
+  else {
   // Бафль + уголки + refractory. Передній дефлектор прибрано з 3D і BOM
   // (рішення власника): у геометрії він на 100% похований у refractory-плиті,
   // не над проходом газів, і фізика його не враховує — дублює smokeHood/
@@ -396,6 +427,7 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
   // виходу кришка суцільна, тож ця деталь не потрібна.
   if (!isRear) add('Внутрішня димова труба (flue bell)', 1, Math.PI * chimR * 1.06 * 2, flueBellH, 0.3, 'сталь 3 мм', 'Ø' + round(chimR * 2.12, 1) + ' см, розгортка', 'tube', Math.PI * chimR * 2);
   add('Люк чистки + кришка', 1, 8.2, 8.2, 0.9, 'сталь', 'Ø68/82 мм', 'purchased');
+  }
   // Повітряні системи — короби з листа 3 мм і готові труби (маса = розгортка × товщина стінки).
   const wallT = 0.3;
   // Primary: 2 овальні отвори в передній плиті + одна заслінка 3 мм на обидва, ходить угору. Розмір - з тієї самої
@@ -407,11 +439,13 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
   const gateNote = lang === 'en'
     ? `holes in the front plate, under the door; the gate slides ${travelMm} mm up in guides, a detent holds it open${gateUnderDoor ? '; note: fully open it reaches behind the door frame' : ''}`
     : `отвори в передній плиті під дверцятами; заслінка ходить угору на ${travelMm} мм у напрямних, фіксатор тримає відкритою${gateUnderDoor ? '; увага: у верхньому положенні заходить під раму дверцят' : ''}`;
-  add('Primary — 2 овальні отвори + заслінка', 1, oval.gateWCm, oval.gateHCm, oval.gateTCm, 'сталь 3 мм', gateNote);
+  const gateP = add('Primary — 2 овальні отвори + заслінка', 1, oval.gateWCm, oval.gateHCm, oval.gateTCm, 'сталь 3 мм', isTubeDoor(cfg) ? tubeGateNote(cfg, oval, lang) : gateNote);
+  if (isTubeDoor(cfg)) addTubeGateParts(gateP, oval, add, lang);
   add('Напрямні primary-заслінки (Л/П)', 2, 1.5, oval.guideHCm, 0.7, 'сталь', lang === 'en' ? '4 mm spacer + 3 mm cover; slot for the 3 mm plate' : 'прокладка 4 мм + накладка 3 мм; паз під пластину 3 мм', 'bar');
   add('Упор primary-заслінки (нижній)', 1, oval.stopWCm, oval.stopHCm, oval.stopTCm, 'сталь', lang === 'en' ? 'weld under the closed plate: without it the gate drops out of the guides' : 'приварити під закритою пластиною: без нього заслінка випаде з напрямних', 'bar');
   // Secondary: 2 стояки + поперечна SS-труба з отворами.
   const intake = bottomIntakeGeometry(cfg);
+  if (!frame) {
   const pattern = secondaryHolePattern(cfg);
   const secRiserDev = 2 * (cfg.secondaryAir.channelWidthCm + cfg.secondaryAir.channelDepthCm);
   // Довжина - та сама, що в 3D: стояк доходить до поперечної труби, preheatLengthCm тут лише верхня межа.
@@ -423,18 +457,26 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
     : `Ø32×1.5, ${pattern.count}×Ø${round(pattern.diaCm * 10, 0)} мм у ${pattern.rows} ряд(и), крок ${round(pattern.pitchCm, 1)} см${fTube ? `; осьовий хід ${fTube.floatMm} мм, отвір Ø${fTube.holeMm} мм` : ''}`;
   const tubeP = add('Secondary труба впоперек (SS)', 1, Math.PI * 3.2, pattern.tubeLenCm, 0.15, 'нерж. 1.5 мм', holeNote, 'tube');
   tubeP.fitRef = fTube?.id || null;
+  }
   // Нижній вхід secondary: профільний канал під днищем + щілина з повзуном.
   // Маса профілю рахується як розгортка стінки (kind 'tube'), а не як суцільний
   // брусок — інакше труба 60×40×2 «важила» б як пруток.
   let facePlateP = null;
   if (intake.buildable) {
+    // Рама: квадратна труба зі стінкою 3 мм рівно під стояками; інакше - профіль 2 мм уздовж задньої кромки.
+    const ductT = intake.square ? intake.tubeWallT : 0.2, ductTmm = round(ductT * 10, 0), ductMat = intake.square ? 'сталь/профіль' : 'сталь/профіль 2 мм';
     const ductDev = 2 * (intake.ductW + intake.ductH);
     const armDev = 2 * (intake.ductD + intake.ductH);
     const ductNote = lang === 'en'
-      ? `profile tube ${round(intake.ductW * 10, 0)}×${round(intake.ductH * 10, 0)}×2, under the stove bottom, between the legs`
-      : `профільна труба ${round(intake.ductW * 10, 0)}×${round(intake.ductH * 10, 0)}×2, під днищем, між ніжками`;
+      ? `profile tube ${round(intake.ductW * 10, 0)}×${round(intake.ductH * 10, 0)}×${ductTmm}, under the stove bottom, between the legs`
+      : `профільна труба ${round(intake.ductW * 10, 0)}×${round(intake.ductH * 10, 0)}×${ductTmm}, під днищем, між ніжками`;
     const holeSize = `${round(intake.holeW * 10, 0)}×${round(intake.holeDepth * 10, 0)}`;
-    const armNote = lang === 'en'
+    const ductBore = `${round((intake.ductW - 2 * ductT) * 10, 0)}×${round((intake.ductH - 2 * ductT) * 10, 0)}`;
+    const tight = !intake.square ? '' : lang === 'en' ? '; continuous gas-tight weld to the bottom and to each other, test with soapy water: no bubbles' : '; варити суцільним герметичним швом до днища й між собою, перевірити мильною водою: бульбашок не має бути';
+    const armNote = intake.square ? (lang === 'en'
+      ? `profile tube ${round(intake.ductD * 10, 0)}×${round(intake.ductH * 10, 0)}×${ductTmm} right under the baffle risers, 2 windows ${holeSize} mm into the bottom, behind the legs; cut 2 openings ${holeSize} mm in its top under these windows and 1 opening ${ductBore} mm in the middle of its front side for the longitudinal duct`
+      : `профільна труба ${round(intake.ductD * 10, 0)}×${round(intake.ductH * 10, 0)}×${ductTmm} рівно під стояками бафля, 2 вікна ${holeSize} мм у днищі, позаду ніжок; прорізати в ньому 2 вирізи ${holeSize} мм зверху під цими вікнами й 1 виріз ${ductBore} мм спереду посередині під поздовжній канал`)
+      : lang === 'en'
       ? `profile tube ${round(intake.ductD * 10, 0)}×${round(intake.ductH * 10, 0)}×2 along the rear edge, 2 slots ${holeSize} mm into the bottom, clear of the legs`
       : `профільна труба ${round(intake.ductD * 10, 0)}×${round(intake.ductH * 10, 0)}×2 вздовж задньої кромки, 2 вікна ${holeSize} мм у днищі, повз ніжки`;
     const faceNote = lang === 'en'
@@ -443,25 +485,36 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
     const sliderNote = lang === 'en'
       ? `travel ${intake.slotW} cm, mechanical stop min. ${INTAKE_MIN_STOP_PCT} %`
       : `хід ${intake.slotW} см, механічний упор мін. ${INTAKE_MIN_STOP_PCT} %`;
-    add('Нижній вхід — канал поздовжній', 1, ductDev, intake.ductLenCm, 0.2, 'сталь/профіль 2 мм', ductNote, 'tube', 2 * intake.ductLenCm + ductDev);
-    add('Нижній вхід — колектор поперечний', 1, armDev, intake.armSpanCm, 0.2, 'сталь/профіль 2 мм', armNote, 'tube', 2 * intake.armSpanCm + armDev + 4 * (intake.holeW + intake.holeDepth));
+    add('Нижній вхід — канал поздовжній', 1, ductDev, intake.ductLenCm, ductT, ductMat, ductNote + tight, 'tube', 2 * intake.ductLenCm + ductDev);
+    add('Нижній вхід — колектор поперечний', 1, armDev, intake.armSpanCm, ductT, ductMat, armNote + tight, 'tube', 2 * intake.armSpanCm + armDev + 4 * (intake.holeW + intake.holeDepth));
+    if (intake.square) add('Нижній вхід — заглушки колектора', 2, intake.tubeT, intake.tubeT, ductT, 'сталь 3 мм', '', 'sheet', 4 * intake.tubeT);
+    const slide = intakeSlideLayout(intake);
+    if (slide) facePlateP = addIntakeSlideParts(intake, slide, add, lang);
+    else {
     facePlateP = add('Нижній вхід — плита з щілиною', 1, intake.ductW + 1.2, intake.ductH + 0.6, 0.3, 'сталь 3 мм', faceNote, 'sheet', 2 * (intake.ductW + intake.ductH));
     add('Нижній вхід — повзун + ручка', 1, intake.slotW + 1.6, intake.slotH + 1.2, 0.3, 'сталь 3 мм', sliderNote, 'sheet');
+    }
   }
   // Отвори листових деталей для різу (DXF): координати в мм від лівого нижнього кута заготовки, центр за ЗАОКРУГЛЕНИМ
   // розміром деталі з BOM. Формули - ті самі, що в 3D (config.js: cleanoutPortLayout, primaryOvalLayout, rearOutletLayout,
   // bottomIntakeGeometry). Щілину air-wash і отвори під її вісь додає блок air-wash нижче.
   const mm3 = (v) => round(v * 10, 3);
   const cleanout = cleanoutPortLayout(cfg, steelCm);
-  backP.features.push({ key: 'cleanout', type: 'circle', cxMm: mm3(backP.wCm / 2), cyMm: mm3(cleanout.yCm), rMm: mm3(cleanout.rCm) });
+  if (cleanout) backP.features.push({ key: 'cleanout', type: 'circle', cxMm: mm3(backP.wCm / 2), cyMm: mm3(cleanout.yCm), rMm: mm3(cleanout.rCm) });
   if (isRear) backP.features.push({ key: 'rearOutlet', type: 'circle', cxMm: mm3(backP.wCm / 2), cyMm: mm3(rl.yCm), rMm: mm3(rl.collarR) });
-  if (intake.buildable) {
+  // Рама: стояки стоять на днищі завжди, тож вікна під ними є й без каналу (повітря просто з-під печі).
+  if (intake.buildable || frame) {
     for (const sx of [-1, 1]) {
       floorP.features.push({ key: 'floorWindow', type: 'rect', cxMm: mm3(floorP.wCm / 2 + sx * intake.riserX), cyMm: mm3(intake.holeZ + d / 2), wMm: mm3(intake.holeW), hMm: mm3(intake.holeDepth) });
     }
-    facePlateP.features.push({ key: 'intakeSlot', type: 'rect', cxMm: mm3(facePlateP.wCm / 2), cyMm: mm3(facePlateP.hCm / 2), wMm: mm3(intake.slotW), hMm: mm3(intake.slotH) });
   }
-  for (const sx of [-1, 1]) {
+  if (intake.buildable) {
+    facePlateP.features.push({ key: 'intakeSlot', type: 'rect', cxMm: mm3(intake.square ? intakeSlideLayout(intake).slotX : facePlateP.wCm / 2), cyMm: mm3(facePlateP.hCm / 2), wMm: mm3(intake.slotW), hMm: mm3(intake.slotH) });
+  }
+  if (oval.round) {
+    // Дверцята з труби: довгі щілини із заокругленими кінцями.
+    for (const sx of [-1, 1]) underDoorP.features.push({ key: 'primaryOval', type: 'slot', cxMm: mm3(underDoorP.wCm / 2 + sx * oval.xCm), cyMm: mm3(oval.yCm), wMm: mm3(oval.ovalWCm), hMm: mm3(oval.ovalHCm) });
+  } else for (const sx of [-1, 1]) {
     underDoorP.features.push({ key: 'primaryOval', type: 'ellipse', cxMm: mm3(underDoorP.wCm / 2 + sx * oval.xCm), cyMm: mm3(oval.yCm), rxMm: mm3(oval.ovalWCm / 2), ryMm: mm3(oval.ovalHCm / 2) });
   }
   if (cfg.combustion && cfg.combustion.tertiary && cfg.combustion.tertiary.enabled) {
@@ -478,7 +531,7 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
   const wash = airWashLayout(cfg, steelCm);
   if (wash) {
     const longFlap = wash.flapWCm > 40;
-    const washWarn = (wash.underShelf ? '' : lang === 'en' ? '; note: too little room above the door, the hood runs into the smoke shelf' : '; увага: над дверцятами замало місця, козирок заходить у димову полицю')
+    const washWarn = (wash.underShelf ? '' : lang === 'en' ? `; note: too little room above the door, the hood runs into the ${frame ? 'top' : 'smoke shelf'}` : `; увага: над дверцятами замало місця, козирок заходить у ${frame ? 'кришку' : 'димову полицю'}`)
       + (wash.aboveDoorOk ? '' : lang === 'en' ? '; note: the slot does not fit above the door' : '; увага: щілина не вміщується над дверцятами');
     // Числа нотаток - мм із розкладки (config.js); в українському тексті десяткова кома.
     const mmTxt = (cm) => String(round(cm * 10, 1)).replace('.', lang === 'en' ? '.' : ',');
@@ -487,11 +540,18 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
     const hoodP = add('Air-wash козирок (гнутий)', 1, wash.hoodWCm, wash.hoodFlatCm, wash.wallTCm, 'сталь 3 мм', (lang === 'en'
       ? `one 90° bend, inner radius ${bendR} mm, reach ${reach} mm from the front panel; bend line (layer MARK in the DXF) ${bendAt} mm from the edge welded to the panel above the slot, the wall hangs down; the height is the developed length - check it on your press brake`
       : `один згин 90°, внутрішній радіус ${bendR} мм, виступ ${reach} мм від передньої панелі; лінія згину (шар MARK у DXF) за ${bendAt} мм від краю, який приварюється до панелі над щілиною, стінка йде вниз; висота заготовки - розгортка, перевірити під свій листогиб`) + washWarn);
-    const washSideP = add('Air-wash козирок — боковинки (Л/П)', 2, wash.sideWCm, wash.sideHCm, wash.wallTCm, 'сталь 3 мм', lang === 'en'
+    const sideWeld = !isTubeDoor(cfg) ? '' : lang === 'en'
+      ? `; put it on the axle first, then weld only the lower ${round(TUBE_DOOR.washSideWeldCm * 10, 0)} mm, never near the hole: the axle would seize`
+      : `; спершу надіти на вісь, тоді варити лише нижні ${round(TUBE_DOOR.washSideWeldCm * 10, 0)} мм, біля отвору не варити: вісь заклинить`;
+    const washSideP = add('Air-wash козирок — боковинки (Л/П)', 2, wash.sideWCm, wash.sideHCm, wash.wallTCm, 'сталь 3 мм', (lang === 'en'
       ? `inside the hood profile, front edge against the front panel; hole D${holeD} for the axle; chamfer the corner at the bend by ${bendR} mm (inner bend radius)`
-      : `усередині профілю козирка, передньою кромкою до передньої панелі; отвір Ø${holeD} під вісь; кут біля згину зняти фаскою ${bendR} мм (внутрішній радіус згину)`);
+      : `усередині профілю козирка, передньою кромкою до передньої панелі; отвір Ø${holeD} під вісь; кут біля згину зняти фаскою ${bendR} мм (внутрішній радіус згину)`) + sideWeld);
+    const stopMm = round(TUBE_DOOR.washStopCm * 10, 0), dotMm = round((innerW / 2 - wash.slotWCm / 2 + TUBE_DOOR.washStopInCm) * 10, 0);
     add('Air-wash заслінка (флоп)', 1, wash.flapWCm, wash.flapHCm, wash.wallTCm, 'сталь 3 мм',
-      (lang === 'en' ? `weld the top edge to the axle; closed it covers the slot, turning the axle swings it back until it rests on the hood wall (about ${maxDeg}°)` : `приварити верхнім краєм до осі; закрита - перекриває щілину, поворот осі відводить назад до упору в стінку козирка (≈${maxDeg}°)`)
+      (isTubeDoor(cfg) ? (lang === 'en'
+        ? `weld the top edge to the axle; on the front panel, 2 mm below the slot, ${dotMm} mm from its inner left and right edges, build up two weld dots ${stopMm} mm high: the closed flap rests on them and never shuts the air off completely (embers without air give off carbon monoxide); turning the axle swings it back until it rests on the hood wall (about ${maxDeg}°)`
+        : `приварити верхнім краєм до осі; на передній стінці, за 2 мм під щілиною й за ${dotMm} мм від лівої та правої бокових стінок, наплавити дві точки висотою ${stopMm} мм: закрита заслінка лягає на них і ніколи не перекриває повітря повністю (жарини без повітря дають чадний газ); поворот осі відводить назад до упору в стінку козирка (≈${maxDeg}°)`)
+      : lang === 'en' ? `weld the top edge to the axle; closed it covers the slot, turning the axle swings it back until it rests on the hood wall (about ${maxDeg}°)` : `приварити верхнім краєм до осі; закрита - перекриває щілину, поворот осі відводить назад до упору в стінку козирка (≈${maxDeg}°)`)
       + (!longFlap ? '' : lang === 'en'
         ? `; long strip: an edge flange does not fit here; for stiffness add a strip up to ${ribH} mm high on the firebox face, no closer than ${ribAt} mm to the bottom edge, or make two sections`
         : `; довга смуга: відбортовка краю тут не вміщується; для жорсткості - смужка до ${ribH} мм заввишки на грані з боку топки, не ближче ${ribAt} мм до нижнього краю, або дві секції`));
@@ -509,6 +569,8 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
     hoodP.features.push({ key: 'airWashBend', type: 'line', x1Mm: 0, y1Mm: mm3(wash.hoodBendCm), x2Mm: mm3(hoodP.wCm), y2Mm: mm3(wash.hoodBendCm) });
   }
   // Шамот + ізоляція
+  if (frame) addFrameLiningParts(cfg, add, lang, fitByKey.brick);
+  else {
   const cw = Math.max(10, w - steelCm * 2);
   const cd = Math.max(10, d - steelCm * 2);
   const linerTopY = Math.max(steelCm * 4, Math.min(h - steelCm * 2 - insT, cfg.baffle.heightCm - steelCm));
@@ -520,6 +582,7 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
   const brickWallP = add('Шамот — стіни (Л/П/З)', 3, brickH, Math.max(10, cd - insT * 2) - (fBrick ? fBrick.gapMm / 5 : 0), brickT, 'шамот', ['Л + П + задня', brickGapNote].filter(Boolean).join('; '));
   brickWallP.fitRef = fBrick?.id || null; brickWallP.tolMm = fBrick ? 2 : null;
   if (insT > 0) add('Ізоляція топки (4 сторони)', 4, cw, linerTopY - steelCm, insT, 'vermiculite/CFB');
+  }
   // Димохід
   if (isRear) {
     // Вертикаль починається над трійником і доходить до тієї самої
@@ -542,7 +605,7 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
     // підйом над кришкою (wallRiseCm), горизонталь назад 0.3·D + патрубок,
     // вертикаль до тієї ж абсолютної висоти, два коліна 90°.
     const wallRiseCm = Math.min(cfg.chimney.heightCm * 0.5, 40);
-    const runCm = d * 0.3 + rl.connectorCm;
+    const runCm = (frame ? d / 2 + flueAxisZ(cfg) : d * 0.3) + rl.connectorCm; // рама: вісь труби ближче до задньої стінки
     const pipeDev = Math.PI * chimR * 2;
     add('Димохід Ø' + cfg.chimney.diameterCm + ' см — підйом', 1, pipeDev, wallRiseCm, 0.3, 'сталь 3 мм', 'розгортка', 'tube', pipeDev);
     const runNote = lang === 'en'
@@ -582,7 +645,7 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
   const steelMass = parts.filter(p => METAL_RX.test(p.mat)).reduce((s, p) => s + p.massKg * p.qty, 0);
   const brickMass = parts.filter(p => /firebrick|шамот/.test(p.mat)).reduce((s, p) => s + p.massKg * p.qty, 0);
   const glassMass = parts.filter(p => /glass|скло/.test(p.mat)).reduce((s, p) => s + p.massKg * p.qty, 0);
-  const insMass = parts.filter(p => /vermiculite|CFB|вермикуліт/.test(p.mat)).reduce((s, p) => s + p.massKg * p.qty, 0);
+  const insMass = parts.filter(p => /vermiculite|CFB|вермикуліт|легка цегла|light brick|шнур|rope|стрічка|tape/.test(p.mat)).reduce((s, p) => s + p.massKg * p.qty, 0);
   const cutParts = parts.filter(p => METAL_RX.test(p.mat) && (p.kind === 'sheet' || p.kind === 'bar' || p.kind === 'tube'));
   const cutAreaCm2 = cutParts.reduce((s, p) => s + p.areaCm2 * p.qty, 0);
   const physics = physicsResult || PhysicsModel.evaluate(cfg);
@@ -698,14 +761,14 @@ export function buildDXFExport(cfg, opts = {}) {
 
   for (const s of layout.sheets) {
     rect('SHEET', s.x0, s.y0, s.x0 + s.wMm, s.y0 + s.hMm);
-    text(s.x0, s.hMm + 20, 20, `SHEET ${s.index} T${s.tMm} MM ${s.wMm}X${s.hMm} PARTS ${s.placements.length}`, 'SHEET');
+    text(s.x0, s.hMm + 20, 20, `SHEET ${s.index} T${s.tMm} MM ${s.stainless ? 'STAINLESS ' : ''}${s.wMm}X${s.hMm} PARTS ${s.placements.length}`, 'SHEET');
     for (const p of s.placements) {
       for (const hf of p.features) {
         if (hf.type === 'line') line('MARK', hf.x1, hf.y1, hf.x2, hf.y2); // лінія згину: гравірувати, не різати
         else if (hf.type === 'circle') circle('HOLE', hf.cx, hf.cy, hf.r);
         else if (hf.type === 'rect') rect('HOLE', hf.cx - hf.w / 2, hf.cy - hf.h / 2, hf.cx + hf.w / 2, hf.cy + hf.h / 2);
         else {
-          const pts = Array.from({ length: ELLIPSE_SEGMENTS }, (_, k) => {
+          const pts = hf.type === 'slot' ? slotPoints(hf) : Array.from({ length: ELLIPSE_SEGMENTS }, (_, k) => {
             const a = (2 * Math.PI * k) / ELLIPSE_SEGMENTS;
             return [hf.cx + hf.rx * Math.cos(a), hf.cy + hf.ry * Math.sin(a)];
           });
@@ -755,6 +818,10 @@ export function buildDrawingSVG(cfg, lang = 'uk') {
   // ВЛАСНІ імена для нових величин: L і D у цій функції вже означають ніжки
   // і глибину корпусу, тож «довжина патрубка» й «діаметр труби» — окремо.
   const lbIntake = lang === 'en' ? 'bottom intake' : 'нижній вхід';
+  // Рама з труби: у боковому виді бафль похилий (стояк, бокова й передня труба, половинки, стрілка повітря вниз),
+  // у виді спереду - два його краї; труба й ніжки стоять там само, де в 3D.
+  const FL = isFrameBaffle(cfg) ? baffleFrameLayout(cfg) : null;
+  const flueFromRear = FL ? flueAxisZ(cfg) + D / 2 : D * 0.3;
   const isRearView = cfg.chimney?.outlet === 'rear';
   const rl = rearOutletLayout(cfg);
   // Виробничий шар (блок G): план швів/посадок — джерело виносок ISO 2553,
@@ -790,7 +857,7 @@ export function buildDrawingSVG(cfg, lang = 'uk') {
   const sy = (cm) => floorY - px(cm);           // см від підлоги → екран Y
   const doorW = Math.min(cfg.door.widthCm, W - steelCm * 4);
   const doorH = Math.min(cfg.door.heightCm, H - steelCm * 4);
-  const doorCenterCm = L + H * 0.48;
+  const doorCenterCm = L + doorCenterY(cfg, steelCm);
   const dx0 = fx0 + (fw - px(doorW)) / 2;
   const dyTop = sy(doorCenterCm + doorH / 2);
   const baffleY = Math.max(steelCm * 4, Math.min(H - steelCm * 2, cfg.baffle.heightCm));
@@ -800,7 +867,9 @@ export function buildDrawingSVG(cfg, lang = 'uk') {
     <rect x="${dx0}" y="${dyTop}" width="${px(doorW)}" height="${px(doorH)}" fill="#eef3fa" stroke="#4f8cff" stroke-width="1" stroke-dasharray="4 2"/>
     <text x="${dx0 + px(doorW) / 2}" y="${dyTop + px(doorH) / 2}" text-anchor="middle" font-size="10" fill="#4f8cff">${lbDoor}</text>
     <line x1="${fx0}" y1="${sy(L + baffleY)}" x2="${fx0 + fw}" y2="${sy(L + baffleY)}" stroke="#c56a2d" stroke-width="1.5" stroke-dasharray="6 3"/>
-    <text x="${fx0 + fw - 8}" y="${sy(L + baffleY) - 4}" text-anchor="end" font-size="9" fill="#c56a2d">${lbBaffle}=${cfg.baffle.heightCm} ${u}</text>
+    ${FL ? `<line x1="${fx0}" y1="${sy(L + FL.yFrontLow)}" x2="${fx0 + fw}" y2="${sy(L + FL.yFrontLow)}" stroke="#c56a2d" stroke-width="1" stroke-dasharray="2 3"/>
+    <text x="${fx0 + fw - 8}" y="${sy(L + FL.yFrontLow) - 4}" text-anchor="end" font-size="9" fill="#c56a2d">${round(FL.yFrontLow, 1)} ${u}, ${lbFront}</text>` : ''}
+    <text x="${fx0 + fw - 8}" y="${sy(L + baffleY) - 4}" text-anchor="end" font-size="9" fill="#c56a2d">${lbBaffle}=${cfg.baffle.heightCm} ${u}${FL ? `, ${lbBack}` : ''}</text>
     ${isRearView ? `<circle cx="${fx0 + fw / 2}" cy="${sy(L + outletYCm)}" r="${px(flueDiaCm / 2)}" fill="none" stroke="#4f8cff" stroke-width="1" stroke-dasharray="4 2"/>
     <text x="${fx0 + fw / 2}" y="${sy(L + outletYCm) - px(flueDiaCm / 2) - 4}" text-anchor="middle" font-size="9" fill="#4f8cff">${lbRear}${flueDiaCm} ${u}</text>` : ''}
     ${bi.buildable ? `<rect x="${fx0 + fw / 2 - px(bi.ductW / 2)}" y="${sy(L)}" width="${px(bi.ductW)}" height="${px(bi.ductH)}" fill="#eafaf0" stroke="#22c55e" stroke-width="1"/>
@@ -828,14 +897,27 @@ export function buildDrawingSVG(cfg, lang = 'uk') {
     ${dimLine(connX0, outletCy - px(flueDiaCm / 2) - 16, sx0, outletCy - px(flueDiaCm / 2) - 16, `${lbConn} ${connLenCm} ${u}`, 'top')}
     ${dimLine(sx0 + sw + 20, sy(L), sx0 + sw + 20, outletCy, `${lbOutletY} ${round(outletYCm, 1)} ${u}`, 'side')}
   ` : '';
+  // Переріз рами збоку: точка розкладки (z від центра печі, y від низу корпусу) -> екран.
+  const sPt = (p) => `${round(sx0 + (p.z + D / 2) * scale, 1)},${sy(L + p.y)}`;
+  const sQuad = (s0, s1, n0, n1) => [[s0, n0], [s1, n0], [s1, n1], [s0, n1]].map(([s, n]) => sPt(FL.at(s, n))).join(' ');
+  const sideBaffle = FL ? `
+    <polygon points="${sQuad(0, FL.SF, 0, FL.T)}" fill="#fff" stroke="#c56a2d" stroke-width="1.2"/>
+    <rect x="${round(sx0 + (FL.riserZ - FL.T / 2 + D / 2) * scale, 1)}" y="${sy(L + FL.y0)}" width="${px(FL.T)}" height="${px(FL.y0 - steelCm)}" fill="#fff" stroke="#c56a2d" stroke-width="1.2"/>
+    <polygon points="${sQuad(FL.sIn, FL.SF, 0, FL.T)}" fill="#eafaf0" stroke="#22c55e" stroke-width="1.2"/>
+    <polygon points="${sQuad(FL.tray.s - FL.tray.len / 2, FL.tray.s + FL.tray.len / 2, FL.ledge.t, FL.topN)}" fill="#f5e3d0" stroke="#c56a2d" stroke-width="0.8"/>
+    <line x1="${round(sx0 + (FL.holes.z + D / 2) * scale, 1)}" y1="${sy(L + FL.holes.y)}" x2="${round(sx0 + (FL.holes.z + D / 2) * scale, 1)}" y2="${sy(L + FL.holes.y - 7)}" stroke="#22c55e" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <text x="${sx0 + px(FL.riserZ + FL.T / 2 + D / 2) + 6}" y="${sy(L + FL.y0 - 7)}" font-size="9" fill="#c56a2d">${lbBaffle}=${cfg.baffle.heightCm} ${u}, ${round(FL.slopeDeg, 1)}°</text>
+    <text x="${sx0 + sw - 3}" y="${sy(L + FL.holes.y - 7) + 12}" text-anchor="end" font-size="9" fill="#22c55e">${FL.holes.count}×Ø${round(FL.holes.diaCm * 10, 1)} ${lang === 'en' ? 'mm' : 'мм'}</text>`
+    : `<rect x="${sx0}" y="${sy(L + baffleY)}" width="${sw}" height="${px(brickT)}" fill="#f5e3d0" stroke="#c56a2d"/>`;
+  const ductFrom = FL ? bi.rearEdgeCm : 0; // рама: труба під днищем починається під стояками, а не від задньої кромки
   const side = `
     <rect x="${sx0}" y="${fy0}" width="${sw}" height="${fh}" fill="#f8f9fb" stroke="#172033" stroke-width="1.5"/>
     ${L > 0 ? `<line x1="${sx0}" y1="${sy(L)}" x2="${sx0 + sw}" y2="${sy(L)}" stroke="#172033" stroke-width="1" stroke-dasharray="3 3"/>` : ''}
-    <rect x="${sx0}" y="${sy(L + baffleY)}" width="${sw}" height="${px(brickT)}" fill="#f5e3d0" stroke="#c56a2d"/>
-    ${isRearView ? '' : `<circle cx="${sx0 + px(D * 0.3)}" cy="${sy(L + H)}" r="${px(flueDiaCm / 2)}" fill="none" stroke="#172033" stroke-width="1"/>`}
+    ${sideBaffle}
+    ${isRearView ? '' : `<circle cx="${sx0 + px(flueFromRear)}" cy="${sy(L + H)}" r="${px(flueDiaCm / 2)}" fill="none" stroke="#172033" stroke-width="1"/>`}
     <text x="${sx0 + 3}" y="${fy0 - 5}" font-size="9" fill="#666">${lbBack}</text>
     <text x="${sx0 + sw - 3}" y="${fy0 - 5}" text-anchor="end" font-size="9" fill="#666">${lbFront}</text>
-    ${bi.buildable ? `<rect x="${sx0}" y="${sy(L)}" width="${sw}" height="${px(bi.ductH)}" fill="#eafaf0" stroke="#22c55e" stroke-width="1"/>
+    ${bi.buildable ? `<rect x="${sx0 + px(ductFrom)}" y="${sy(L)}" width="${FL ? px(D - ductFrom) : sw}" height="${px(bi.ductH)}" fill="#eafaf0" stroke="#22c55e" stroke-width="1"/>
     <text x="${sx0 + sw - 3}" y="${sy(L - bi.ductH) - 3}" text-anchor="end" font-size="9" fill="#22c55e">${lbIntake} ${bi.ductW}×${bi.ductH} ${u}</text>` : ''}
     ${rearSide}
     ${dimLine(sx0, floorY + 20, sx0 + sw, floorY + 20, `D ${D} ${u} ±${tolFor(ISO13920_B, D * 10)}`, 'top')}
@@ -848,11 +930,11 @@ export function buildDrawingSVG(cfg, lang = 'uk') {
   // канал мусить пройти МІЖ ніжками, а отвори в днищі — повз їхній слід.
   const tX = (x) => fx0 + fw / 2 + px(x);
   const tZ = (z) => ty0 + px(D / 2 + z);
-  const legPlan = L > 0 ? [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sx, sz]) =>
+  const legPlan = FL ? legFootprints(cfg).map((f) => `<rect x="${tX(f.x0)}" y="${tZ(f.z0)}" width="${px(f.x1 - f.x0)}" height="${px(f.z1 - f.z0)}" fill="#dfe3ea" stroke="#172033" stroke-width="1"/>`).join('') : L > 0 ? [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sx, sz]) =>
     `<rect x="${tX(sx * (W / 2 - 6) - 2.5)}" y="${tZ(sz * (D / 2 - 6) - 2.5)}" width="${px(5)}" height="${px(5)}" fill="#dfe3ea" stroke="#172033" stroke-width="1"/>`).join('') : '';
   const topIntake = `${legPlan}${bi.buildable ? `
-    <rect x="${tX(-bi.ductW / 2)}" y="${tZ(-D / 2 + bi.ductD)}" width="${px(bi.ductW)}" height="${px(bi.ductLenCm)}" fill="none" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 3"/>
-    <rect x="${tX(-bi.armSpanCm / 2)}" y="${tZ(-D / 2)}" width="${px(bi.armSpanCm)}" height="${px(bi.ductD)}" fill="none" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 3"/>
+    <rect x="${tX(-bi.ductW / 2)}" y="${tZ(-D / 2 + ductFrom + bi.ductD)}" width="${px(bi.ductW)}" height="${px(bi.ductLenCm)}" fill="none" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 3"/>
+    <rect x="${tX(-bi.armSpanCm / 2)}" y="${tZ(-D / 2 + ductFrom)}" width="${px(bi.armSpanCm)}" height="${px(bi.ductD)}" fill="none" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 3"/>
     ${[-bi.riserX, bi.riserX].map((hx) => `<rect x="${tX(hx - bi.holeW / 2)}" y="${tZ(bi.holeZ - bi.holeDepth / 2)}" width="${px(bi.holeW)}" height="${px(bi.holeDepth)}" fill="#22c55e" stroke="#22c55e" stroke-width="1"/>`).join('')}
     <text x="${tX(0)}" y="${tZ(D / 2) - 6}" text-anchor="middle" font-size="9" fill="#22c55e">${lbIntake}</text>` : ''}`;
   const top = `
@@ -860,8 +942,8 @@ export function buildDrawingSVG(cfg, lang = 'uk') {
     ${isRearView ? `<rect x="${fx0 + fw / 2 - px(flueDiaCm / 2)}" y="${ty0 - px(connLenCm)}" width="${px(flueDiaCm)}" height="${px(connLenCm)}" fill="#eef3fa" stroke="#4f8cff" stroke-width="1"/>
     <circle cx="${fx0 + fw / 2}" cy="${ty0 - px(connLenCm)}" r="${px(flueDiaCm / 2)}" fill="#fff" stroke="#4f8cff" stroke-width="1"/>
     <text x="${fx0 + fw / 2 + px(flueDiaCm / 2) + 4}" y="${ty0 - px(connLenCm) / 2}" font-size="9" fill="#4f8cff">${lbConn} ${connLenCm} ${u}</text>`
-    : `<circle cx="${fx0 + fw / 2}" cy="${ty0 + px(D * 0.3)}" r="${px(flueDiaCm / 2)}" fill="#eef3fa" stroke="#4f8cff" stroke-width="1"/>
-    <text x="${fx0 + fw / 2}" y="${ty0 + px(D * 0.3) - px(flueDiaCm / 2) - 5}" text-anchor="middle" font-size="9" fill="#4f8cff">Ø${flueDiaCm} ${u}</text>`}
+    : `<circle cx="${fx0 + fw / 2}" cy="${ty0 + px(flueFromRear)}" r="${px(flueDiaCm / 2)}" fill="#eef3fa" stroke="#4f8cff" stroke-width="1"/>
+    <text x="${fx0 + fw / 2}" y="${ty0 + px(flueFromRear) - px(flueDiaCm / 2) - 5}" text-anchor="middle" font-size="9" fill="#4f8cff">Ø${flueDiaCm} ${u}</text>`}
     ${topIntake}
     ${dimLine(fx0, ty0 + sw + 20, fx0 + fw, ty0 + sw + 20, `W ${W} ${u}`, 'top')}
   `;
@@ -871,9 +953,9 @@ export function buildDrawingSVG(cfg, lang = 'uk') {
   // (виноска) і ще раз у повній таблиці швів праворуч (тест: data-weld
   // кожної групи трапляється щонайменше двічі).
   const calloutX = fx0 - 18;
-  const calloutY0 = fy0 + 14;
+  const calloutY0 = fy0 + 14, calloutStep = Math.min(16, 12 * 16 / weldPlan.rows.length); // понад 12 груп (рама з труби) - щільніше, щоб не лягли на розмір ніжок
   const callouts = weldPlan.rows.map((r, i) => {
-    const ky = calloutY0 + i * 16;
+    const ky = calloutY0 + i * calloutStep;
     return weldSymbolSVG(calloutX + 20, ky, calloutX, ky, { ...r, tail: r.id }, { refLen: 20, compact: true });
   }).join('');
 
@@ -904,8 +986,13 @@ export function buildDrawingSVG(cfg, lang = 'uk') {
   const notesTop = py;
   py += 20;
   // Без скла примітка про зазори вільних деталей скла не згадує.
-  const notes = hasDoorGlass(cfg) ? tx.notes : tx.notes.map((n) => n.replace(', скло)', ')').replace(', glass)', ')'));
-  const notesSvg = notes.map((n) => { const y = py; py += 13; return `<text x="${panelX}" y="${y}" font-size="8.6" fill="#333">${esc(n)}</text>`; }).join('');
+  // Рама: замість пластини, плити й труби secondary вільні деталі - сама рама й половинки.
+  const baseNotes = FL ? tx.notes.map((n) => n.replace('бафль, плита, труба secondary', 'рама бафля, половинки').replace('baffle, board, secondary tube', 'baffle frame, loose halves')) : tx.notes;
+  const ownNotes = [...(FL ? tx.notesFrame({ glass: hasDoorGlass(cfg), intake: bottomIntakeGeometry(cfg).buildable }) : []), ...(isTubeDoor(cfg) ? tx.notesTubeDoor : [])];
+  const notes = hasDoorGlass(cfg) ? baseNotes : baseNotes.map((n) => n.replace(', скло)', ')').replace(', glass)', ')'));
+  // <text> сам не переноситься: довгі вказівки нової конструкції ділимо за сталою кількістю символів, продовження - з відступом.
+  const wrapNote = (s) => s.split(' ').reduce((ls, word) => { const last = ls[ls.length - 1]; if (last && last.length + word.length < NOTE_LINE_CHARS) ls[ls.length - 1] = `${last} ${word}`; else ls.push(last ? `\u00a0\u00a0\u00a0${word}` : word); return ls; }, []);
+  const notesSvg = [...notes, ...ownNotes.flatMap(wrapNote)].map((n) => { const y = py; py += 13; return `<text x="${panelX}" y="${y}" font-size="8.6" fill="#333">${esc(n)}</text>`; }).join('');
   const panelBottom = py + 8;
 
   // ---- ШТАМП (title block) — на всю ширину, з дисклеймером стаціонарної моделі ----

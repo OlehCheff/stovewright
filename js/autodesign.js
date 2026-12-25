@@ -1,7 +1,10 @@
 // Автопроєктування внутрішньої геометрії під макс. ККД.
 // Користувач задає лише зовнішні габарити, дверцята і матеріали.
 // Усе інше (бафль, повітряні отвори, канали, ізоляція, димохід) рахується тут.
-import { normalizeConfig, sizeSecondaryHoles, secondaryTubeLengthCm, secondaryHolePattern } from './config.js';
+import {
+  normalizeConfig, sizeSecondaryHoles, secondaryTubeLengthCm, secondaryHolePattern, SECONDARY_AREA_PER_LITER_CM2,
+  isFrameBaffle, isTubeDoor, BAFFLE_FRAME, TUBE_DOOR, tubeDoorMaxCm, baffleFrameLayout, baffleEffectiveHeightCm, sizeFrameHoles,
+} from './config.js';
 import { optimizeConfig } from './physics-model.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -10,6 +13,7 @@ const round = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
 // Чи влазить уже збережений бафль у корпус (ті самі правила, що й у
 // config.js:validateConfig — BAFFLE_TOO_HIGH і BAFFLE_REFRACTORY_HIGH).
 function baffleFitsBody(cfg) {
+  if (isFrameBaffle(cfg)) return baffleFrameLayout(cfg).fits;
   const h = +cfg.dimensions.heightCm;
   const steelCm = (+cfg.materials.steelThicknessMm || 5) / 10;
   const refrT = cfg.thermal?.baffleRefractoryThicknessCm == null ? 3 : +cfg.thermal.baffleRefractoryThicknessCm;
@@ -28,10 +32,11 @@ export function designInternals(cfg, options = {}) {
   const d = +cfg.dimensions.depthCm;
   const h = +cfg.dimensions.heightCm;
   const steelCm = (+cfg.materials.steelThicknessMm || 5) / 10;
+  const frame = isFrameBaffle(cfg), tube = isTubeDoor(cfg);
 
-  // Ергономіка дверцят — фіксовані найкращі значення.
-  cfg.door.glassInsetCm = 2;
-  cfg.door.frameThicknessCm = 3;
+  // Ергономіка дверцят — фіксовані найкращі значення (рама з труби: ширина рами й відступ скла задані трубою).
+  cfg.door.glassInsetCm = tube ? TUBE_DOOR.tubeCm - TUBE_DOOR.glassOverCm : 2;
+  cfg.door.frameThicknessCm = tube ? TUBE_DOOR.tubeCm : 3;
   cfg.door.openAngleDeg = 70;
   // Обрізаємо від "бажаного" розміру (останній навмисний вибір користувача),
   // а не від поточного widthCm/heightCm — інакше після зменшення печі
@@ -81,15 +86,23 @@ export function designInternals(cfg, options = {}) {
 
   // Теплова архітектура на максимум ефективності.
   cfg.thermal.insulationThicknessCm = 3;
-  cfg.thermal.baffleRefractoryThicknessCm = 3;
+  cfg.thermal.baffleRefractoryThicknessCm = frame ? BAFFLE_FRAME.brickTCm : 3;
   cfg.thermal.targetCombustionTempC = 850;
-  cfg.thermal.heatExchangePasses = 2;
+  // Рама з труби: ні димової полиці, ні перепускної стінки, тож після бафля в газу один хід уздовж кришки, а не два.
+  cfg.thermal.heatExchangePasses = frame ? 1 : 2;
 
   // Шамот обмежуємо, щоб фізично лишалася топка (інакше 30 см + 8 см шамоту = 0 об'єму).
   const minDim = Math.min(w, d);
   const maxBrick = Math.max(2, Math.floor(((minDim - steelCm * 2 - 8.5) / 2 - 3) * 2) / 2);
   cfg.materials.firebrickThicknessCm = Math.min(+cfg.materials.firebrickThicknessCm || 4, maxBrick);
   cfg.thermal.insulationThicknessCm = Math.min(3, Math.max(1, (minDim - steelCm * 2 - 8.5) / 2 - cfg.materials.firebrickThicknessCm));
+
+  // Найбільші дверцята з труби залежать від товщини поду, тож їх обрізаємо вже з остаточною футерівкою.
+  if (tube) {
+    const max = tubeDoorMaxCm(cfg);
+    cfg.door.widthCm = Math.min(cfg.door.widthCm, Math.max(20, Math.floor(max.w)));
+    cfg.door.heightCm = Math.min(cfg.door.heightCm, Math.max(20, Math.floor(max.h + 1e-6)));
+  }
 
   normalizeConfig(cfg);
 
@@ -105,6 +118,13 @@ export function designInternals(cfg, options = {}) {
       cfg.baffle.frontGapCm = best.config.baffle.frontGapCm;
       cfg.baffle.airflowPct = best.config.baffle.airflowPct;
     }
+  }
+  if (frame) {
+    // Рама: отвори - під об'єм топки під нею самою (окрема оцінка об'єму, як у пластини, тут не потрібна).
+    Object.assign(cfg.secondaryAir, sizeFrameHoles(cfg, SECONDARY_AREA_PER_LITER_CM2));
+    cfg.secondaryAir.holeSpacingCm = secondaryHolePattern(cfg).pitchCm;
+    cfg.chimney.diameterCm = chimneyDiameterFor(cfg);
+    return normalizeConfig(cfg);
   }
   // Пост-умова: бафль ніколи не лишається вищим за корпус. Раніше
   // optimizeConfig міг повернути null (корпус < 36 см), і в печі 40 см
@@ -128,15 +148,20 @@ export function designInternals(cfg, options = {}) {
   return normalizeConfig(cfg);
 }
 
+// Ряд покупних труб димоходу, см: для нової конструкції беремо найближчий розмір, не більший за середину коридору.
+const FLUE_SIZES_CM = [10, 11, 12, 13, 15, 16, 18, 20, 25];
+
 function chimneyDiameterFor(cfg) {
   const w = +cfg.dimensions.widthCm, d = +cfg.dimensions.depthCm, h = +cfg.dimensions.heightCm;
   const steelCm = (+cfg.materials.steelThicknessMm || 5) / 10;
   const linerFlue = cfg.materials.firebrickThicknessCm + cfg.thermal.insulationThicknessCm;
   const fbW = Math.max(10, w - steelCm * 2 - linerFlue * 2);
   const fbD = Math.max(10, d - steelCm * 2 - linerFlue * 2);
-  const fbH = Math.max(10, Math.min(cfg.baffle.heightCm, h) - steelCm - linerFlue);
+  const fbH = Math.max(10, Math.min(baffleEffectiveHeightCm(cfg), h) - steelCm - linerFlue);
   const flueLiters = (fbW * fbD * fbH) / 1000;
   const flueMinCm = Math.max(10, Math.min(18, 11 + flueLiters * 0.03));
   const flueMaxCm = Math.max(14, Math.min(25, 17 + flueLiters * 0.05));
-  return clamp(Math.round(((flueMinCm + flueMaxCm) / 2 - steelCm) * 2) / 2, 10, 25);
+  const mid = (flueMinCm + flueMaxCm) / 2 - steelCm;
+  if (isFrameBaffle(cfg)) return FLUE_SIZES_CM.reduce((best, s) => (s <= mid ? s : best), FLUE_SIZES_CM[0]);
+  return clamp(Math.round(mid * 2) / 2, 10, 25);
 }
