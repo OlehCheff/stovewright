@@ -1,7 +1,7 @@
 // 3D нової конструкції: порожнистий бафль і дверцята з труби. Усі розміри й положення - з js/config.js (baffleFrameLayout,
 // frameLiningLayout, tubeDoorLayout), власних формул тут немає: тест порівнює ці деталі з BOM.
 // THREE передає stove-builder.js, тож модуль сам three.js не вантажить. add(w, h, d, material) - коробка з тінню.
-import { baffleFrameLayout, frameLiningLayout, tubeDoorLayout, hasDoorGlass } from './config.js';
+import { baffleFrameLayout, tubeDoorLayout, hasDoorGlass } from './config.js';
 
 // Порожниста квадратна труба вздовж осі X, Y або Z: чотири стінки, щоб у розрізі було видно порожнину.
 function squareTube(THREE, box, len, T, wall, material, axis) {
@@ -66,8 +66,8 @@ export function buildFrameBaffle(THREE, box, cfg, { tubeM, stainlessM, plateM, b
 }
 
 // Футерування під рамою (стояки стоять у задніх кутах, тож воно починається перед ними).
-export function buildFrameLining(THREE, box, cfg, { brickM, thermalM }) {
-  const g = new THREE.Group(), N = frameLiningLayout(cfg); g.name = 'firebrickLining';
+export function buildLining(THREE, box, N, { brickM, thermalM }) {
+  const g = new THREE.Group(); g.name = 'firebrickLining';
   const flat = (p, m, name) => { const b = box(p.w, p.t, p.d, m); b.position.set(p.x, p.y, p.z); b.name = name; g.add(b); };
   const side = (p, m, name) => { for (const k of [-1, 1]) { const b = box(p.t, p.h, p.w, m); b.position.set(k * p.x, p.y, p.z); b.name = name; g.add(b); } };
   const rear = (p, m, name) => { const b = box(p.w, p.h, p.t, m); b.position.set(p.x, p.y, p.z); b.name = name; g.add(b); };

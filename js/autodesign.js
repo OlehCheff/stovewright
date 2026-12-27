@@ -2,7 +2,7 @@
 // Користувач задає лише зовнішні габарити, дверцята і матеріали.
 // Усе інше (бафль, повітряні отвори, канали, ізоляція, димохід) рахується тут.
 import {
-  normalizeConfig, sizeSecondaryHoles, secondaryTubeLengthCm, secondaryHolePattern, SECONDARY_AREA_PER_LITER_CM2,
+  normalizeConfig, sizeSecondaryHoles, primaryGateRoomCm, doorMaxCm, secondaryHoleSpanCm, secondaryHolePattern, SECONDARY_AREA_PER_LITER_CM2,
   isFrameBaffle, isTubeDoor, BAFFLE_FRAME, TUBE_DOOR, tubeDoorMaxCm, baffleFrameLayout, baffleEffectiveHeightCm, sizeFrameHoles,
 } from './config.js';
 import { optimizeConfig } from './physics-model.js';
@@ -65,15 +65,18 @@ export function designInternals(cfg, options = {}) {
   const innerDEst = Math.max(10, d - steelCm * 2 - linerCmEst * 2);
   const innerHEst = Math.max(10, Math.round(h * 0.6) - steelCm - linerCmEst);
   const litersEst = (innerWEst * innerDEst * innerHEst) / 1000;
-  const secHoles = sizeSecondaryHoles(litersEst, secondaryTubeLengthCm(cfg));
+  // Стояк ширшаємо так, щоб два вікна в днищі під ним (≈(ш−1)×2 см кожне на товстій сталі)
+  // мали ≥1.2× площі отворів труби — інакше на великих печах вузьким місцем
+  // шляху стають вікна, а не отвори (workshop: 17.6 проти 33.8 см²). Ширший стояк забирає місце в ряду отворів,
+  // тож підбираємо двічі, завжди від 5 см: результат не залежить від того, що було в конфігурації.
+  let secHoles; cfg.secondaryAir.channelWidthCm = 5;
+  for (let pass = 0; pass < 2; pass++) {
+    secHoles = sizeSecondaryHoles(litersEst, secondaryHoleSpanCm(cfg));
+    cfg.secondaryAir.channelWidthCm = clamp(Math.ceil(1.2 * Math.PI * (secHoles.holeDiameterCm / 2) ** 2 * secHoles.holeCount / (2 * 2) + 1), 5, 12);
+  }
   cfg.secondaryAir.holeDiameterCm = secHoles.holeDiameterCm;
   cfg.secondaryAir.holeCount = secHoles.holeCount;
   cfg.secondaryAir.holeSpacingCm = clamp(round(secondaryHolePattern(cfg).pitchCm, 1), 1.0, 4);
-  // Стояк ширшаємо так, щоб два вікна в днищі під ним (≈(ш−1)×2 см кожне на товстій сталі)
-  // мали ≥1.2× площі отворів труби — інакше на великих печах вузьким місцем
-  // шляху стають вікна, а не отвори (workshop: 17.6 проти 33.8 см²).
-  const secHolesCm2 = Math.PI * (secHoles.holeDiameterCm / 2) ** 2 * secHoles.holeCount;
-  cfg.secondaryAir.channelWidthCm = clamp(Math.ceil(1.2 * secHolesCm2 / (2 * 2) + 1), 5, 12);
   cfg.secondaryAir.channelDepthCm = 4;
   cfg.secondaryAir.preheatLengthCm = clamp(Math.round(h * 0.55), 15, 140);
   cfg.secondaryAir.manifoldHeightCm = 4;
@@ -103,10 +106,16 @@ export function designInternals(cfg, options = {}) {
     cfg.door.widthCm = Math.min(cfg.door.widthCm, Math.max(20, Math.floor(max.w)));
     cfg.door.heightCm = Math.min(cfg.door.heightCm, Math.max(20, Math.floor(max.h + 1e-6)));
   }
+  // Планки: під дверцятами має піднятися заслінка повітря до дров, тож у низькому корпусі дверцята нижчі.
+  else {
+    // Скоба засувки стоїть між рамою дверцят і боковиною.
+    cfg.door.widthCm = Math.min(cfg.door.widthCm, Math.max(20, Math.floor(doorMaxCm(cfg, steelCm).w + 1e-6)));
+    while (cfg.door.heightCm > 20 && primaryGateRoomCm(cfg, steelCm) < 0) cfg.door.heightCm = Math.max(20, cfg.door.heightCm - 1);
+  }
 
   normalizeConfig(cfg);
 
-  // Бафль підбираємо оптимізатором (висота/кут/зазор/приток) під поточний режим.
+  // Бафль підбираємо оптимізатором (висота/кут/зазор) під поточний режим.
   // Кожен кандидат оцінюється з тим діаметром труби, який для нього й буде
   // розраховано нижче: інакше результат залежав від діаметра з ПОПЕРЕДНЬОГО
   // виклику, і повторне автопроєктування тієї ж печі давало інший бафль.
@@ -116,7 +125,6 @@ export function designInternals(cfg, options = {}) {
       cfg.baffle.heightCm = best.config.baffle.heightCm;
       cfg.baffle.angleDeg = best.config.baffle.angleDeg;
       cfg.baffle.frontGapCm = best.config.baffle.frontGapCm;
-      cfg.baffle.airflowPct = best.config.baffle.airflowPct;
     }
   }
   if (frame) {

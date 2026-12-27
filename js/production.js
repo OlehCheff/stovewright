@@ -43,12 +43,15 @@ export const gapPerSideMm = (lengthMm, strain, extraMm = FIT_MM.assembly) => cei
 
 // Катет/товщина кутового шва: a ≈ 0.7·t_min, не менше 3 мм (EN 1993-1-8, 4.5.2), ціле мм.
 export const filletA = (tMinMm) => Math.min(5, Math.max(3, Math.floor(0.7 * tMinMm)));
+// Зовнішній шов корпусу (мм) і уступ під нього (см).
+export const shellWeldA = (steelCm) => (steelCm * 10 < 4.5 ? 2 : filletA(steelCm * 10));
+export const shellLipCm = (steelCm) => Math.ceil(shellWeldA(steelCm) * Math.SQRT2) / 10;
 
 // Переривчастий шов n × l (e) на довжині L, мм.
 export function stitch(lengthMm, l = 40, e0 = 60) {
   const n = Math.max(2, Math.round((lengthMm + e0) / (l + e0)));
   const e = Math.max(10, Math.round((lengthMm - n * l) / (n - 1)));
-  return { n, l, e, weldMm: n * l };
+  return { n, l, e, weldMm: Math.min(n * l, Math.round(lengthMm)) }; // коротка деталь - шов на всю її довжину
 }
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

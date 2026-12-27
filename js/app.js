@@ -8,6 +8,7 @@ import { parseConfigText, applyImported, LIMITS } from './sanitize.js';
 import { buildStove, disposeGroup } from './stove-builder.js';
 import { exportGLTF, exportSTL } from './exporters.js';
 import { buildBOM, bomToCsv, buildDrawingSVG, buildDXF } from './bom.js';
+import { buildSpec } from './spec.js';
 import { calibrateFromLog, isCalibrationCurrent, evaluateCalibration, detectJournalDesync, refreshLogPredictions, emptyCalibration, mergeCalibration, configSnapshot } from './calibration.js';
 import { designInternals } from './autodesign.js';
 import { PURPOSES, requiredPowerKw, roomVolume, sizeStoveForPower, evaluateRoom } from './room.js';
@@ -826,6 +827,7 @@ function renderBomSummary(physicsResult = null, prebuilt = null) {  const target
   const fitNote = bom.fitIssues > 0 ? html`<br><span class="bad">${t('bomFitIssues').replace('${count}', bom.fitIssues)}</span>` : '';
   setHtml(target, html`${t('bomSteel')}: <b>${bom.totals.steelMassKg} ${t('unitKg')}</b> · ${t('bomArea')}: <b>${bom.totals.steelAreaM2} ${t('unitM2')}</b> · ${t('bomBrick')}: <b>${bom.totals.brickMassKg} ${t('unitKg')}</b> · ${t('bomInsulation')}: <b>${bom.totals.insulationMassKg} ${t('unitKg')}</b> · ${t('bomTotal')}: <b>${bom.totals.totalMassKg} ${t('unitKg')}</b><br>
     ${t('bomCut')}: <b>${bom.totals.cutAreaM2} ${t('unitM2')}</b> · ${t('bomWeld')}: <b>${bom.totals.weldMeters} ${t('unitM')}</b> · ${t('bomPurchased')}: <b>${bom.totals.purchasedCount}</b> · <span class="est">${t('bomEstimate')}</span>${fitNote}`);
+  setHtml(document.getElementById('bomSpec'), html`${buildSpec(bom, lang).map((s) => html`<div><b>${s.name}</b>: ${s.text}</div>`)}`);
 }
 
 function shareConfig() {
@@ -936,7 +938,7 @@ const controlMap = {
 // задній комір (physics-model.js:optimizeConfig).
 const DESIGN_IDS = { widthCm: 1, depthCm: 1, heightCm: 1, legHeightCm: 1, steelThicknessMm: 1, firebrickThicknessCm: 1, doorWidthCm: 1, doorHeightCm: 1 };
 function fmt(id, v) {
-  if (String(id).includes('Pct') || id === 'baffleAirflowPct' || id === 'airWashIntakePct') return `${v}%`;
+  if (String(id).includes('Pct') || id === 'airWashIntakePct') return `${v}%`;
   if (id === 'loadKg') return `${v} ${t('unitKg')}`;
   if (id === 'measuredBurnHours') return `${v} ${t('unitH')}`;
   if (id === 'measuredUsefulHeatKwh') return `${v} ${t('unitKwh')}`;

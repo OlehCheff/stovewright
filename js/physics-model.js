@@ -217,7 +217,9 @@ const STARTUP_LONG_H = 1.8;
 // писав у записи. Після неї модель змінювалась кілька разів БЕЗ бампа (повітря ложа
 // fuelBedAir, охолодження труби, тайбрейк бафля, два доданки у ККД), тож поточна
 // модель = 6, а збережені калібрування без версії вважаються застарілими.
-export const MODEL_VERSION = 6;
+// 7 - зникла друга заслінка вторинного повітря (baffle.airflowPct): у залізі вона нічого не перекривала, тож отвори труби
+// відкриті завжди, а повітря регулює лише повзун спереду. Зсув ККД до -0,5 п. п. на medium і до +1,6 п. п. на overnight.
+export const MODEL_VERSION = 7;
 // Стеля ККД моделі, %: усе вище для дров-печі вважаємо неправдоподібним (оцінка, не норма).
 export const EFF_MAX_PCT = 88;
 
@@ -241,7 +243,7 @@ export const PhysicsModel = {
     // базового варіанта (верхній + «над піччю»): вона віддає тепло в кімнату
     // й водночас охолоджує гази перед вертикаллю.
     const roomPipeM = route === 'wall'
-      ? connectorM + (outlet === 'top' ? (frame ? d / 2 + flueAxisZ(config) : d * 0.3) / 100 + TOP_WALL_RISE_M : 0)
+      ? connectorM + (outlet === 'top' ? (d / 2 + flueAxisZ(config)) / 100 + TOP_WALL_RISE_M : 0)
       : (outlet === 'rear' ? connectorM : 0);
     const routeBends = flueBends + outletTurns;
     const washAsSecondary = config?.combustion?.washAsSecondary !== false;
@@ -258,7 +260,6 @@ export const PhysicsModel = {
     // Рама з труби: власної заслінки в неї немає (повітря дозує лише щілина під фасадом), тож шлях крізь неї відкритий
     // повністю; висота топки - середня під нахиленим бафлем. Нових коефіцієнтів для неї НЕМАЄ: користь від повітря, що
     // йде рівно вниз, ця модель не бачить.
-    const baffleFlow = frame ? 100 : numOr(config?.baffle?.airflowPct, 55);
     const baffleGap = numOr(config?.baffle?.frontGapCm, 6);
     const baffleHeight = frame ? baffleEffectiveHeightCm(config) : numOr(config?.baffle?.heightCm, 58);
     const baffleAngle = numOr(config?.baffle?.angleDeg, 6);
@@ -294,7 +295,7 @@ export const PhysicsModel = {
 
     // Фізичні площі проходів, а не тільки UI-відсотки.
     const primaryOpeningAreaCm2 = circleArea(+config?.primaryAir?.holeDiameterCm || 1.2) * (+config?.primaryAir?.holeCount || 8) * primaryPct / 100;
-    const secondaryOpeningAreaCm2 = circleArea(+secondary.holeDiameterCm || 0.7) * (+secondary.holeCount || 10) * (baffleFlow / 100);
+    const secondaryOpeningAreaCm2 = circleArea(+secondary.holeDiameterCm || 0.7) * (+secondary.holeCount || 10);
     const doorWidth = Math.max(20, Math.min(+config?.door?.widthCm || 42, isTubeDoor(config) ? tubeDoorMaxCm(config).w : w - steelCm * 4));
     const slotWidthCm = hasWash ? doorWidth * washWidthPct / 100 : 0;
     const airWashOpeningAreaCm2 = slotWidthCm * washGap * washIntake / 100;
@@ -327,9 +328,9 @@ export const PhysicsModel = {
       ? 1 / Math.sqrt(1 / secondaryOpeningAreaCm2 ** 2 + 1 / secondaryIntakeOpenCm2 ** 2 + fixedTerm)
       : (intake.buildable ? 0 : secondaryOpeningAreaCm2);
 
-    // λ із площ (див. AIR_OPEN_REF). Вторинний шлях: отвори (× заслінка
-    // baffle.airflowPct) і щілина повзуна (intakeSlotRatio × площі отворів ×
-    // положення повзуна) стоять ПОСЛІДОВНО, тож опори 1/A² додаються — так само,
+    // λ із площ (див. AIR_OPEN_REF). Вторинний шлях: отвори й щілина повзуна
+    // (intakeSlotRatio × площі отворів × положення повзуна) стоять ПОСЛІДОВНО
+    // (іншої заслінки на цьому шляху немає), тож опори 1/A² додаються — так само,
     // як у secondaryPathAreaCm2, але без каналу під днищем (його фіксована
     // частина на λ не впливає: тест на нейтральність каналу лишається чинним).
     // Вага слайдера в λ — його реальна частка площі (≈9 % відкритої площі
@@ -339,12 +340,11 @@ export const PhysicsModel = {
     // якої залежить охолодження труби (k), а отже й тяга. Сама λ від тяги не залежить.
     const secondaryHolesCm2 = circleArea(+secondary.holeDiameterCm || 0.7) * (+secondary.holeCount || 10);
     const slotRatio = intakeSlotRatio(config);
-    const secondarySeriesCm2 = (damper, slider) => (damper > 0 && slider > 0)
-      ? secondaryHolesCm2 / Math.sqrt(1 / damper ** 2 + 1 / (slotRatio * slider) ** 2) : 0;
-    const secondaryAirAreaCm2 = secondarySeriesCm2(baffleFlow / 100, clamp(secondaryPct, 0, 100) / 100);
+    const secondarySeriesCm2 = (slider) => (slider > 0 ? secondaryHolesCm2 / Math.sqrt(1 + 1 / (slotRatio * slider) ** 2) : 0);
+    const secondaryAirAreaCm2 = secondarySeriesCm2(clamp(secondaryPct, 0, 100) / 100);
     const primaryFullCm2 = circleArea(+config?.primaryAir?.holeDiameterCm || 1.2) * (+config?.primaryAir?.holeCount || 8);
     const airOpenCm2 = primaryOpeningAreaCm2 + secondaryAirAreaCm2 + airWashOpeningAreaCm2 + tertiaryAreaCm2;
-    const airFullCm2 = primaryFullCm2 + secondarySeriesCm2(1, 1) + slotWidthCm * WASH_GAP_MAX_CM + tertiaryAreaCm2;
+    const airFullCm2 = primaryFullCm2 + secondarySeriesCm2(1) + slotWidthCm * WASH_GAP_MAX_CM + tertiaryAreaCm2;
     const airMix = airOpenCm2 / airFullCm2 / AIR_OPEN_REF;
     // Коефіцієнт надлишку повітря λ та Φ=1/λ (ціль Φ 0.4–0.5).
     const lambda = clamp(1.4 + airMix * 1.6, 1.1, 4);
@@ -418,7 +418,7 @@ export const PhysicsModel = {
     const secondaryPreheatC = clamp(20 + (+secondary.preheatLengthCm || 55) * 1.9 + flame * 95 + bafflePreheatBonus, 60, 420);
     const airWashPreheatC = hasWash ? clamp(20 + (+airWash.preheatLengthCm || 45) * 1.7 + flame * 65, 50, 340) : 0;
     const equivalenceRatio = 1 / lambda;
-    const staging = clamp((secondaryPct - 20) * 0.06 + (frame ? 0 : (baffleFlow - 50) * 0.04), -4, +5);
+    const staging = clamp((secondaryPct - 20) * 0.06, -4, +5);
     const draftBonus = (clamp(flueH / 5, 0.7, 1.4) - 1) * 6;
 
     // Thermal architecture: a hotter insulated firebox, a defined gas path,
@@ -541,7 +541,8 @@ export const PhysicsModel = {
       warnings.push({ level: 'warn', code: 'DRAFT_WEAK', message: `Слабка тяга (${round(draftPa, 1)} Па): збільшіть висоту/Ø димоходу або інтенсивність.` });
     if (!frame && baffleGap > 12)
       warnings.push({ level: 'info', code: 'BAFFLE_GAP', message: 'Великий передній зазор бафля — гази йдуть повз догорання.' });
-    if (secondaryCoverage < 0.62 && mode !== 'overnight')
+    // Пластина: поріг 0,62 підібрано, коли площу множили на неіснуючу заслінку (55 %); 0,62 / 0,55 дає той самий поріг в отворах.
+    if (secondaryCoverage < (frame ? 0.62 : 1.13) && mode !== 'overnight')
       warnings.push({ level: 'warn', code: 'SECONDARY_RESTRICTED', message: 'Замала площа secondary-отворів для обʼєму топки.' });
     if (secondaryPreheatC < 130)
       warnings.push({ level: 'warn', code: 'SECONDARY_COLD', message: 'Secondary air недостатньо підігрівається перед догоранням.' });
@@ -795,14 +796,12 @@ export function optimizeConfig(config, prepare) {
   // = doorOpening(config, steelCm).openingTop + clamp(airWash.gapCm·4,5,12) + 1.
   const angles = [-2, 2, 6, 10];
   const gaps = [4, 6, 8, 10];
-  const airflows = [45, 55, 65];
 
-  for (const heightCm of heights) for (const angleDeg of angles) for (const frontGapCm of gaps) for (const airflowPct of airflows) {
+  for (const heightCm of heights) for (const angleDeg of angles) for (const frontGapCm of gaps) {
     const candidate = structuredClone(config);
     candidate.baffle.heightCm = heightCm;
     candidate.baffle.angleDeg = angleDeg;
     candidate.baffle.frontGapCm = frontGapCm;
-    candidate.baffle.airflowPct = airflowPct;
     if (prepare) prepare(candidate);
     const result = PhysicsModel.evaluate(candidate);
     const penalty = result.warnings.reduce((total, warning) => total + (MODE_FLUE_WARNINGS.has(warning.code) ? 0 : warning.level === 'danger' ? 20 : warning.level === 'warn' ? 6 : 1), 0);

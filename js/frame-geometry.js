@@ -8,7 +8,7 @@
 // передньої поперечної труби й виходить РІВНО ВНИЗ крізь отвори в її нижній грані. Низький край бафля - біля задньої
 // стінки, високий - до дверцят; гази обходять його спереду. Плита не приварена: на поличках рами лежать вільні
 // половинки (сталь + легка цегла), які виймаються крізь дверцята, тож труба й верх бафля чистяться знизу.
-import { stainlessStrain, ceilTo, DESIGN_TEMP_C } from './production.js';
+import { shellLipCm, stainlessStrain, ceilTo, DESIGN_TEMP_C } from './production.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v, def) => { const n = +v; return Number.isFinite(n) ? n : def; };
@@ -253,5 +253,7 @@ export function tubeDoorAirSlots(cfg) {
 // Найбільші дверцята нової конструкції на цьому корпусі.
 export function tubeDoorMaxCm(cfg) {
   const b = body(cfg), D = TUBE_DOOR;
-  return { w: b.w - 2 * D.sideRoomCm, h: b.h - b.steelT - (tubeDoorAirSlots(cfg).openingBottom - D.overlapCm) - D.topRoomCm };
+  // Скоба засувки стоїть на передній стінці, а не на торці боковини, і не заходить на її зовнішній шов.
+  const side = Math.max(D.sideRoomCm, D.hookInCm + D.hookTCm + b.steelT + shellLipCm(b.steelT));
+  return { w: b.w - 2 * side, h: b.h - b.steelT - (tubeDoorAirSlots(cfg).openingBottom - D.overlapCm) - D.topRoomCm };
 }

@@ -1,4 +1,5 @@
 // woodstove2 — централізований конфіг, міграція, валідація
+import { shellLipCm, shellWeldA } from './production.js';
 import {
   isFrameBaffle, isTubeDoor, BAFFLE_FRAME, FRAME_CHECKED_CM, FRAME_CHECKED_DOOR_CM, FRAME_CHECKED_BAFFLE, FRAME_CHECKED_STEEL_MM, FRAME_CHECKED_BRICK_CM, FRAME_CHECKED_TOL, TUBE_DOOR, hearthTopCm, baffleEffectiveHeightCm, frameFireboxLiters,
   frameHoleRow, sizeFrameHoles, baffleFrameLayout, frameLiningLayout, frameBaffleDesign, frameRearRise, tubeDoorAirSlots, tubeDoorMaxCm,
@@ -24,11 +25,11 @@ export const LEGACY_KEYS = ['woodstove1ConfigV2', 'woodstove1Config'];
 // Раніше overnight (0.60) був МЕНШИМ за medium — артефакт подвійного кодування
 // суворості режиму (слайдери + powerFactor), тепер його нема; див. REPORT §7.
 export const OPERATION_PRESETS = {
-  'start-up':  { primaryAirOpenPct: 95, secondaryAirPct: 85, airWashGapCm: 2.4, airWashIntakePct: 85, baffleAirflowPct: 75, flameIntensity: 1.0,  flameColor: 0xffb347, fillFactor: 0.30 },
-  'low':       { primaryAirOpenPct: 28, secondaryAirPct: 35, airWashGapCm: 1.2, airWashIntakePct: 55, baffleAirflowPct: 35, flameIntensity: 0.35, flameColor: 0xff8844, fillFactor: 0.65 },
-  'medium':    { primaryAirOpenPct: 52, secondaryAirPct: 55, airWashGapCm: 1.4, airWashIntakePct: 60, baffleAirflowPct: 55, flameIntensity: 0.62, flameColor: 0xffa04d, fillFactor: 0.65 },
-  'high':      { primaryAirOpenPct: 82, secondaryAirPct: 78, airWashGapCm: 2.0, airWashIntakePct: 80, baffleAirflowPct: 70, flameIntensity: 0.88, flameColor: 0xffc261, fillFactor: 0.65 },
-  'overnight': { primaryAirOpenPct: 15, secondaryAirPct: 24, airWashGapCm: 0.8, airWashIntakePct: 30, baffleAirflowPct: 25, flameIntensity: 0.22, flameColor: 0xff6a33, fillFactor: 0.70 },
+  'start-up':  { primaryAirOpenPct: 95, secondaryAirPct: 85, airWashGapCm: 2.4, airWashIntakePct: 85, flameIntensity: 1.0,  flameColor: 0xffb347, fillFactor: 0.30 },
+  'low':       { primaryAirOpenPct: 28, secondaryAirPct: 35, airWashGapCm: 1.2, airWashIntakePct: 55, flameIntensity: 0.35, flameColor: 0xff8844, fillFactor: 0.65 },
+  'medium':    { primaryAirOpenPct: 52, secondaryAirPct: 55, airWashGapCm: 1.4, airWashIntakePct: 60, flameIntensity: 0.62, flameColor: 0xffa04d, fillFactor: 0.65 },
+  'high':      { primaryAirOpenPct: 82, secondaryAirPct: 78, airWashGapCm: 2.0, airWashIntakePct: 80, flameIntensity: 0.88, flameColor: 0xffc261, fillFactor: 0.65 },
+  'overnight': { primaryAirOpenPct: 15, secondaryAirPct: 24, airWashGapCm: 0.8, airWashIntakePct: 30, flameIntensity: 0.22, flameColor: 0xff6a33, fillFactor: 0.70 },
 };
 
 // Серія WS-1…WS-10 — градація готових моделей за ПОТУЖНІСТЮ в режимі medium
@@ -75,7 +76,7 @@ export const MODEL_PRESETS = {
       materials: { steelThicknessMm: 3, firebrickThicknessCm: 2.5 },
       chimney: { diameterCm: 14.5, heightCm: 105 },
       door: { widthCm: 22, heightCm: 22 },
-      baffle: { heightCm: 26, angleDeg: 2, frontGapCm: 4, airflowPct: 45 },
+      baffle: { heightCm: 26, angleDeg: 2, frontGapCm: 4 },
       operation: { mode: 'medium' },
     },
   },
@@ -86,7 +87,7 @@ export const MODEL_PRESETS = {
       materials: { steelThicknessMm: 3, firebrickThicknessCm: 2.5 },
       chimney: { diameterCm: 15, heightCm: 110 },
       door: { widthCm: 24, heightCm: 24 },
-      baffle: { heightCm: 30, angleDeg: -2, frontGapCm: 4, airflowPct: 45 },
+      baffle: { heightCm: 30, angleDeg: -2, frontGapCm: 4 },
       operation: { mode: 'medium' },
     },
   },
@@ -97,7 +98,7 @@ export const MODEL_PRESETS = {
       materials: { steelThicknessMm: 4, firebrickThicknessCm: 3 },
       chimney: { diameterCm: 15, heightCm: 115 },
       door: { widthCm: 28, heightCm: 28 },
-      baffle: { heightCm: 36, angleDeg: -2, frontGapCm: 4, airflowPct: 45 },
+      baffle: { heightCm: 36, angleDeg: -2, frontGapCm: 4 },
       operation: { mode: 'medium' },
     },
   },
@@ -108,7 +109,7 @@ export const MODEL_PRESETS = {
       materials: { steelThicknessMm: 4, firebrickThicknessCm: 3 },
       chimney: { diameterCm: 16, heightCm: 120 },
       door: { widthCm: 32, heightCm: 30 },
-      baffle: { heightCm: 41, angleDeg: -2, frontGapCm: 4, airflowPct: 45 },
+      baffle: { heightCm: 41, angleDeg: -2, frontGapCm: 4 },
       operation: { mode: 'medium' },
     },
   },
@@ -119,7 +120,7 @@ export const MODEL_PRESETS = {
       materials: { steelThicknessMm: 5, firebrickThicknessCm: 4 },
       chimney: { diameterCm: 16.5, heightCm: 125 },
       door: { widthCm: 37, heightCm: 36 },
-      baffle: { heightCm: 48, angleDeg: -2, frontGapCm: 4, airflowPct: 45 },
+      baffle: { heightCm: 48, angleDeg: -2, frontGapCm: 4 },
       operation: { mode: 'medium' },
     },
   },
@@ -139,7 +140,7 @@ export const MODEL_PRESETS = {
         catalyst: { enabled: false, lightoffC: 260 },
       },
       door: { widthCm: 42, heightCm: 38 },
-      baffle: { heightCm: 52, angleDeg: -2, frontGapCm: 4, airflowPct: 45 },
+      baffle: { heightCm: 52, angleDeg: -2, frontGapCm: 4 },
       operation: { mode: 'medium' },
     },
   },
@@ -150,7 +151,7 @@ export const MODEL_PRESETS = {
       materials: { steelThicknessMm: 5, firebrickThicknessCm: 4 },
       chimney: { diameterCm: 19, heightCm: 130 },
       door: { widthCm: 46, heightCm: 41 },
-      baffle: { heightCm: 56, angleDeg: -2, frontGapCm: 4, airflowPct: 45 },
+      baffle: { heightCm: 56, angleDeg: -2, frontGapCm: 4 },
       operation: { mode: 'medium' },
     },
   },
@@ -161,7 +162,7 @@ export const MODEL_PRESETS = {
       materials: { steelThicknessMm: 6, firebrickThicknessCm: 5 },
       chimney: { diameterCm: 20, heightCm: 135 },
       door: { widthCm: 51, heightCm: 44 },
-      baffle: { heightCm: 61, angleDeg: -2, frontGapCm: 4, airflowPct: 45 },
+      baffle: { heightCm: 61, angleDeg: -2, frontGapCm: 4 },
       operation: { mode: 'medium' },
     },
   },
@@ -172,7 +173,7 @@ export const MODEL_PRESETS = {
       materials: { steelThicknessMm: 6, firebrickThicknessCm: 5 },
       chimney: { diameterCm: 21, heightCm: 140 },
       door: { widthCm: 56, heightCm: 47 },
-      baffle: { heightCm: 63, angleDeg: -2, frontGapCm: 4, airflowPct: 45 },
+      baffle: { heightCm: 63, angleDeg: -2, frontGapCm: 4 },
       operation: { mode: 'medium' },
     },
   },
@@ -183,7 +184,7 @@ export const MODEL_PRESETS = {
       materials: { steelThicknessMm: 8, firebrickThicknessCm: 6 },
       chimney: { diameterCm: 20.5, heightCm: 140 },
       door: { widthCm: 63, heightCm: 50 },
-      baffle: { heightCm: 67, angleDeg: -2, frontGapCm: 4, airflowPct: 45 },
+      baffle: { heightCm: 67, angleDeg: -2, frontGapCm: 4 },
       operation: { mode: 'medium' },
     },
   },
@@ -196,7 +197,7 @@ export const MODEL_PRESETS = {
       materials: { steelThicknessMm: 4, firebrickThicknessCm: 3 },
       chimney: { diameterCm: 15, heightCm: 115 },
       door: { type: 'tube', widthCm: 28, heightCm: 28 },
-      baffle: { type: 'frame', heightCm: 44.5, angleDeg: -18, frontGapCm: 17.2, airflowPct: 45 },
+      baffle: { type: 'frame', heightCm: 44.5, angleDeg: -18, frontGapCm: 17.2 },
       secondaryAir: { holeCount: 24, holeDiameterCm: 0.5 },
       thermal: { baffleRefractoryThicknessCm: 3.1, heatExchangePasses: 1 },
       operation: { mode: 'medium' },
@@ -213,7 +214,7 @@ export const defaultConfig = {
   // маршрут «над піччю» → верхній вихід без зайвих поворотів.
   chimney: { diameterCm: 15, heightCm: 120, outlet: 'top', route: 'up', connectorLengthCm: 30 },
   // type: 'plate' - пластина на кутниках; 'frame' - порожниста рама з труби, повітря йде вниз (js/frame-geometry.js).
-  baffle: { type: 'plate', heightCm: 58, angleDeg: 6, frontGapCm: 6, airflowPct: 55 },
+  baffle: { type: 'plate', heightCm: 58, angleDeg: 6, frontGapCm: 6 },
   primaryAir: { holeCount: 8, holeDiameterCm: 1.2, holeSpacingCm: 4, openPct: 52 },
   // holeCount/holeDiameterCm — підібрані під топку ЦІЄЇ Ж печі тим самим
   // правилом, що й autodesign (sizeSecondaryHoles): 46×Ø5 мм ≈ 9.0 см².
@@ -398,7 +399,7 @@ export function normalizeConfig(cfg) {
   // Рама: нахил сталий, а прохід спереду - третина глибини печі й більше (у пластини це вузька щілина).
   cfg.baffle.angleDeg = frame ? -BAFFLE_FRAME.slopeDeg : clamp(+cfg.baffle.angleDeg || 0, -20, 30);
   cfg.baffle.frontGapCm = clamp(+cfg.baffle.frontGapCm || 6, 2, frame ? 70 : 15);
-  cfg.baffle.airflowPct = clamp(safeNum(cfg.baffle.airflowPct, 55), 0, 100);
+  delete cfg.baffle.airflowPct; // колишня друга заслінка вторинного повітря: такої деталі немає, повітря регулює лише повзун спереду
 
   cfg.primaryAir.holeCount = clamp(Math.round(+cfg.primaryAir.holeCount || 8), 3, 14);
   cfg.primaryAir.holeDiameterCm = clamp(+cfg.primaryAir.holeDiameterCm || 1.2, 0.6, 2.5);
@@ -514,11 +515,15 @@ export function normalizeConfig(cfg) {
 // обидва мають будувати той самий отвір.
 export const DOOR_OVERLAP_CM = 1.5;
 
+// Найбільші дверцята. Планкам збоку лишається 2,8 см передньої стінки між боковинами без їхнього шва: там петлі й зачіп засувки.
+export const doorMaxCm = (cfg, steelCm) => (isTubeDoor(cfg) ? tubeDoorMaxCm(cfg)
+  : { w: +cfg.dimensions.widthCm - Math.max(steelCm * 4, 5.6 + 2 * (steelCm + shellLipCm(steelCm))), h: +cfg.dimensions.heightCm - steelCm * 4 });
+
 // steelCm передає викликач: у 3D товщина листа додатково обмежена габаритами.
 export function doorOpening(cfg, steelCm) {
   const w = +cfg.dimensions.widthCm;
   const h = +cfg.dimensions.heightCm;
-  const tube = isTubeDoor(cfg), max = tube ? tubeDoorMaxCm(cfg) : { w: w - steelCm * 4, h: h - steelCm * 4 };
+  const tube = isTubeDoor(cfg), max = doorMaxCm(cfg, steelCm);
   const doorW = Math.max(20, Math.min(+cfg.door.widthCm, max.w));
   const doorH = Math.max(20, Math.min(+cfg.door.heightCm, max.h));
   const openingW = clamp(doorW - DOOR_OVERLAP_CM * 2, 10, Math.max(10, w - steelCm * 2));
@@ -589,7 +594,9 @@ export function baffleAngleSizeCm(cfg) {
   const w = +cfg?.dimensions?.widthCm || 70;
   const d = +cfg?.dimensions?.depthCm || 55;
   const h = +cfg?.dimensions?.heightCm || 95;
-  const big = w >= 120 || d >= 100 || h >= 150;
+  // Полиця, що лишається за вертикальною полицею кутника, мусить тримати пластину й тоді, коли та зсунута до іншої стінки.
+  if (w >= 130) return { legCm: 4, tCm: 0.4 };
+  const big = w >= 90 || d >= 100 || h >= 150;
   return { legCm: big ? 3 : 2.5, tCm: 0.3 };
 }
 
@@ -634,7 +641,11 @@ export function rearOutletLayout(cfg) {
 // бафлем назад, а не просто в трубу. Єдине джерело для 3D, BOM, креслення й перевірок.
 export function flueAxisZ(cfg) {
   const d = +cfg.dimensions.depthCm;
-  if (!isFrameBaffle(cfg)) return -d * 0.2;
+  if (!isFrameBaffle(cfg)) {
+    // Мілкий корпус із товстою трубою: отвір під комір не заходить на задню стінку, лишається 5 мм.
+    const s = Math.min((+cfg.materials.steelThicknessMm || 5) / 10, +cfg.dimensions.widthCm / 6, d / 6, +cfg.dimensions.heightCm / 8);
+    return Math.max(-d * 0.2, -d / 2 + s + flueCollarLayout(+cfg.chimney.diameterCm).holeCm / 2 + 0.5);
+  }
   const steelT = baffleFrameLayout(cfg).zRear + d / 2;
   return -d / 2 + steelT + Math.max((d - steelT * 2) * BAFFLE_FRAME.flueShare, +cfg.chimney.diameterCm / 2 * 1.08 + 1.5);
 }
@@ -661,21 +672,28 @@ export const SECONDARY_DRILLS_CM = [0.3, 0.4, 0.5];
 const HOLE_PITCH_FACTOR = 2.2;
 const MAX_HOLE_ROWS = 2;
 
-// Довжина поперечної труби — та сама формула, що в 3D (stove-builder.js),
-// щоб BOM, 3D і підбір отворів рахували один і той самий ряд.
-export function secondaryTubeLengthCm(cfg) {
-  const w = +cfg?.dimensions?.widthCm || 70;
-  const d = +cfg?.dimensions?.depthCm || 55;
-  const h = +cfg?.dimensions?.heightCm || 95;
+// Стояки й перемички вторинного повітря (пластина): ширина профілю, його середина й внутрішня грань від осі печі.
+const SECONDARY_ARM_WALL_CM = 0.3;
+function secondaryChannelX(cfg) {
+  const w = +cfg?.dimensions?.widthCm || 70, d = +cfg?.dimensions?.depthCm || 55, h = +cfg?.dimensions?.heightCm || 95;
   const steelT = Math.min((+cfg?.materials?.steelThicknessMm || 5) / 10, w / 6, d / 6, h / 8);
-  return clamp(Math.max(10, w - steelT * 2) * 0.9, 16, 120);
+  const chW = clamp(safeNum(cfg?.secondaryAir?.channelWidthCm, 5), 2, 12), x = Math.max(2, Math.max(10, w - steelT * 2) / 2 - chW / 2 - 1);
+  return { chW, x, faceX: x - chW / 2 };
 }
+// Довжина поперечної труби: кінці стоять у перемичках і не доходять до їхньої зовнішньої стінки до 15 мм - туди заходить повітря
+// й росте гаряча труба. Одна формула для 3D, BOM і таблиці посадок.
+export function secondaryTubeLengthCm(cfg) {
+  const { chW, x } = secondaryChannelX(cfg);
+  return 2 * (x + chW / 2 - SECONDARY_ARM_WALL_CM - Math.min(1.5, (chW - 2 * SECONDARY_ARM_WALL_CM) / 3));
+}
+// Отвори - лише між перемичками, за 1 см від їхніх граней: отвір усередині перемички в топку не дує.
+export const secondaryHoleSpanCm = (cfg) => Math.max(4, 2 * (secondaryChannelX(cfg).faceX - 1));
 
 // Підбір отворів під топку: найменше свердло, яким потрібна площа ще влазить
-// в один ряд; якщо не влазить і найбільшим — два ряди.
-export function sizeSecondaryHoles(fireboxLiters, tubeLenCm) {
+// в один ряд; якщо не влазить і найбільшим — два ряди. spanCm - довжина, на якій стоять отвори.
+export function sizeSecondaryHoles(fireboxLiters, spanCm) {
   const target = clamp(safeNum(fireboxLiters, 40) * SECONDARY_AREA_PER_LITER_CM2, 0.8, 60);
-  const len = clamp(safeNum(tubeLenCm, 60), 16, 120);
+  const len = clamp(safeNum(spanCm, 60), 4, 140);
   const last = SECONDARY_DRILLS_CM[SECONDARY_DRILLS_CM.length - 1];
   let pick = { holeCount: 8, holeDiameterCm: last };
   for (const dia of SECONDARY_DRILLS_CM) {
@@ -695,13 +713,13 @@ export function secondaryHolePattern(cfg) {
   }
   const diaCm = clamp(safeNum(cfg?.secondaryAir?.holeDiameterCm, 0.4), 0.25, 5);
   const count = clamp(Math.round(safeNum(cfg?.secondaryAir?.holeCount, 10)), 8, 240);
-  const tubeLenCm = secondaryTubeLengthCm(cfg);
-  const perRowMax = Math.max(4, Math.floor(tubeLenCm / (diaCm * HOLE_PITCH_FACTOR)));
+  const tubeLenCm = secondaryTubeLengthCm(cfg), spanCm = secondaryHoleSpanCm(cfg);
+  const perRowMax = Math.max(4, Math.floor(spanCm / (diaCm * HOLE_PITCH_FACTOR)));
   const rows = Math.min(MAX_HOLE_ROWS, Math.max(1, Math.ceil(count / perRowMax)));
-  const perRow = Math.ceil(count / rows);
+  const perRow = Math.ceil(count / rows), pitchCm = spanCm / Math.max(1, perRow);
   return {
-    count, diaCm, rows, perRow, tubeLenCm,
-    pitchCm: tubeLenCm / Math.max(1, perRow),
+    count, diaCm, rows, perRow, tubeLenCm, pitchCm,
+    firstCm: (tubeLenCm - (perRow - 1) * pitchCm) / 2, // від кінця труби до першого отвору
     areaCm2: PI_C * (diaCm / 2) ** 2 * count,
   };
 }
@@ -746,15 +764,92 @@ export function legFootprints(cfg) {
     rectOf(sx * (w / 2 - LEG_INSET_CM), sz * (d / 2 - (sz < 0 ? rearInset : LEG_INSET_CM)), LEG_SIZE_CM, LEG_SIZE_CM));
 }
 
-// Люк чистки в задній панелі: центр по висоті й радіуси отвору та кришки (см).
+// Пластина бафля з вогнетривкою плитою на ній у перерізі збоку: ті самі розміри й положення, що в stove-builder.js.
+// topYAt(z) - висота верхньої грані (плити, а без неї - самої пластини) від низу корпусу.
+export function plateBaffleLayout(cfg, steelCm) {
+  const h = +cfg.dimensions.heightCm, d = +cfg.dimensions.depthCm;
+  const innerD = Math.max(10, d - steelCm * 2), gapCm = Math.min(+cfg.baffle.frontGapCm, innerD * 0.45), lenCm = Math.max(8, innerD - gapCm);
+  const yCm = Math.max(steelCm * 4, Math.min(h - steelCm * 2, +cfg.baffle.heightCm)), zCm = -gapCm / 2;
+  const refr = cfg.thermal?.baffleRefractoryThicknessCm, refrT = clamp(refr == null ? 3 : +refr, 0, 8);
+  const a = (+cfg.baffle.angleDeg || 0) * Math.PI / 180;
+  const midTopY = refrT > 0 ? yCm + steelCm / 2 + refrT / 2 + refrT / 2 / Math.cos(a) : yCm + steelCm / 2 / Math.cos(a);
+  return { gapCm, lenCm, yCm, zCm, refrT, a, topYAt: (z) => midTopY - (z - zCm) * Math.tan(a) };
+}
+
+// Панелі корпусу в розмір різу (обидві конструкції), см. Дно й верх - на весь слід печі, бокові стінки стоять між ними, а задня
+// й передня - ще й між боковими: так складений корпус виходить рівно w×d×h, а всередині лишаються ті w - 2s і d - 2s, на які
+// пораховано бафль, полицю й футерування. У 3D панелі намальовано на повний розмір, із перекриттям у кутах.
+// shellLipCm: дно й верх ширші за стінки з кожного боку, а боковини довші спереду й ззаду - на цей уступ лягає зовнішній кутовий
+// шов (як на аркуші 6 прототипу). Габарит печі w×d рахується по стінках.
+// shellLipCm - у production.js. Уступ не вужчий за катет шва (a·√2): лист до 4 мм - шов a2 на уступі 3 мм, як на аркушах прототипу; товщий - 5, 6 або 8 мм.
+export { shellLipCm, shellWeldA };
+export function bodyPanels(cfg, steelCm) {
+  const w = +cfg.dimensions.widthCm, d = +cfg.dimensions.depthCm, h = +cfg.dimensions.heightCm, s = steelCm, o = doorOpening(cfg, s), min = 0.5;
+  const innerW = w - 2 * s, wallH = h - 2 * s, lip = 2 * shellLipCm(s);
+  return {
+    plate: { w: w + lip, h: d + lip }, side: { w: d + lip, h: wallH }, rear: { w: innerW, h: wallH },
+    frontSide: { w: Math.max(min, o.sideW - s), h: Math.max(min, o.openingTop - s) },
+    under: { w: o.openingW, h: Math.max(min, o.openingBottom - s) }, over: { w: innerW, h: Math.max(min, h - s - o.openingTop) },
+  };
+}
+
+// Комір - короткий патрубок зі сталі 3 мм, у який вставляють трубу димоходу: люфт 2 мм, посадка не менше 50 мм. dia - Ø труби.
+export const COLLAR_H_CM = 6;
+export function flueCollarLayout(dia) {
+  const idCm = dia + 0.2, odCm = idCm + 0.6;
+  return { idCm, odCm, devCm: Math.PI * (idCm + 0.3), hCm: COLLAR_H_CM, holeCm: odCm + 0.1 };
+}
+
+// Задній тепловий екран: лист, що починається за 2 см від низу корпусу. Навпроти люка чистки - виріз; коли люк виходить на
+// край екрана, екран закінчується під ним. Із заднім виходом екран закінчується під коміром.
+export const SHIELD_Y0_CM = 2, SHIELD_HATCH_R_CM = 4.6, SHIELD_POSTS = 4;
+export function rearShieldLayout(cfg, steelCm) {
+  const w = +cfg.dimensions.widthCm, h = +cfg.dimensions.heightCm, full = Math.min(h - 4, h * 0.78), rl = rearOutletLayout(cfg);
+  if (cfg.chimney?.outlet === 'rear') return { wCm: w - 4, hCm: Math.max(6, Math.min(full, rl.yCm - rl.collarR - 6)), hatchYCm: null };
+  const hatch = cleanoutPortLayout(cfg, steelCm), top = SHIELD_Y0_CM + full;
+  if (!hatch || hatch.yCm - SHIELD_HATCH_R_CM >= top) return { wCm: w - 4, hCm: full, hatchYCm: null };
+  if (hatch.yCm + SHIELD_HATCH_R_CM + 1 <= top) return { wCm: w - 4, hCm: full, hatchYCm: hatch.yCm - SHIELD_Y0_CM };
+  return { wCm: w - 4, hCm: Math.max(6, hatch.yCm - SHIELD_HATCH_R_CM - 1 - SHIELD_Y0_CM), hatchYCm: null };
+}
+
+// Димова полиця й перепускна стінка (стара конструкція): полиця йде від передньої стінки назад і впирається в стінку, яка звисає
+// перед трубою; гази проходять під нею. Просвіт
+// під стінкою не вужчий за переріз труби, інакше в найменших печах вона душила б тягу. null - рама з труби.
+export const SMOKE_WALL_MIN_H_CM = 2;
+export function gasPathLayout(cfg, steelCm) {
+  if (isFrameBaffle(cfg)) return null;
+  const w = +cfg.dimensions.widthCm, d = +cfg.dimensions.depthCm, dia = +cfg.chimney.diameterCm, collarR = dia / 2 * 1.08;
+  const innerW = Math.max(10, w - steelCm * 2), chimZ = flueAxisZ(cfg), top = plateBaffleLayout(cfg, steelCm), shelfY = smokeHoodY(cfg, steelCm);
+  const wallZ = chimZ + collarR + steelCm, needCm = Math.PI * dia ** 2 / 4 / innerW;
+  const wallHCm = Math.max(SMOKE_WALL_MIN_H_CM, Math.min((shelfY - top.yCm) * 0.55, shelfY - top.topYAt(wallZ) - needCm));
+  return { innerW, shelfY, shelfDCm: Math.max(1, d / 2 - steelCm - wallZ - steelCm / 2), wallHCm, wallZ, passCm: shelfY - wallHCm - top.topYAt(wallZ), needCm };
+}
+
+// Люк чистки в задній панелі: центр по висоті й радіуси отвору та кришки (см), одразу НАД плитою бафля - там, де осідають
+// сажа й попіл. Нижче бафля він був би за шамотом і нічого не чистив би.
 // Єдине джерело для 3D (stove-builder.js) і розкладки DXF (bom.js). steelCm
 // передає викликач (у 3D лист додатково обмежений габаритами).
-// Рама з труби: люка немає (null) - піч стоїть біля стіни, а половинки бафля виймаються крізь дверцята.
+// null: задній вихід (верх бафля чистять крізь сам вихід, знявши патрубок), замало місця під кришкою або рама з труби
+// (піч стоїть біля стіни, а половинки бафля виймаються крізь дверцята).
+export const CLEANOUT_R_CM = 3.4, CLEANOUT_CAP_R_CM = 4.1;
 export function cleanoutPortLayout(cfg, steelCm) {
-  if (isFrameBaffle(cfg)) return null;
-  const h = +cfg.dimensions.heightCm;
-  const baffleY = Math.max(steelCm * 4, Math.min(h - steelCm * 2, +cfg.baffle.heightCm));
-  return { yCm: Math.max(28, baffleY - 8), rCm: 3.4, capRCm: 4.1 };
+  if (isFrameBaffle(cfg) || cfg.chimney?.outlet === 'rear') return null;
+  const h = +cfg.dimensions.heightCm, d = +cfg.dimensions.depthCm;
+  const yCm = plateBaffleLayout(cfg, steelCm).topYAt(-d / 2 + steelCm) + 0.3 + CLEANOUT_CAP_R_CM;
+  return yCm + CLEANOUT_CAP_R_CM + 0.3 <= h - steelCm ? { yCm, rCm: CLEANOUT_R_CM, capRCm: CLEANOUT_CAP_R_CM } : null;
+}
+
+// Внутрішня димова труба (flue bell) під кришкою, лише у верхнього виходу. Її нижній край стоїть над плитою бафля не нижче,
+// ніж на половину діаметра труби: гази заходять у неї знизу з усіх боків, тож менший просвіт душив би тягу, а труба, що
+// впирається в плиту, закрила б димохід. Каталітичний стільник висить під трубою, тому додає свою висоту. null: труби немає
+// (задній вихід, рама з труби або замало місця - тоді димохід починається від кришки).
+export const FLUE_BELL_MIN_H_CM = 3, CATALYST_DROP_CM = 3.3;
+export function flueBellLayout(cfg, steelCm) {
+  if (isFrameBaffle(cfg) || cfg.chimney?.outlet === 'rear') return null;
+  const h = +cfg.dimensions.heightCm, dia = +cfg.chimney.diameterCm, rCm = flueCollarLayout(dia).odCm / 2, z = flueAxisZ(cfg), top = plateBaffleLayout(cfg, steelCm);
+  const boardY = Math.max(top.topYAt(z - rCm), top.topYAt(z + rCm));
+  const bottomCm = Math.max(h * 0.55, boardY + dia / 2 + (cfg.combustion?.catalyst?.enabled ? CATALYST_DROP_CM : 0)), hCm = h - steelCm - bottomCm;
+  return hCm >= FLUE_BELL_MIN_H_CM ? { bottomCm, hCm, rCm, gapCm: bottomCm - boardY } : null;
 }
 
 // Два овальні отвори primary в передній панелі під дверима (см): висота центра
@@ -781,7 +876,7 @@ export const AIR_WASH_HOOD_RISE_CM = 0.8;   // внутрішня грань п�
 export const AIR_WASH_BEND_R_CM = 0.3;      // внутрішній радіус згину козирка (для розгортки)
 export const AIR_WASH_BEND_K = 0.44;        // коефіцієнт нейтральної лінії (K) при згині; перевірити під свій листогиб
 export const AIR_WASH_RIB_H_CM = 0.5;       // ребро жорсткості довгої заслінки (лише в нотатці BOM): найбільша висота
-export const AIR_WASH_COLLAR_W_CM = 0.6;    // упорне кільце на осі (покупне, зі стопорним гвинтом): ширина
+export const AIR_WASH_COLLAR_W_CM = 0.6;    // упорне кільце на осі (покупне, прихоплене до осі): ширина
 export const AIR_WASH_COLLAR_OD_CM = 1.2;   // зовнішній діаметр; отвір = AIR_WASH_ROD_D_CM
 export const AIR_WASH_COLLAR_PLAY_CM = 0.05; // осьовий люфт між кільцем і боковинкою козирка (з кожного боку)
 export const AIR_WASH_ROD_D_CM = 0.8;       // вісь заслінки air-wash (пруток)
@@ -792,11 +887,14 @@ export const HEAT_SHIELD_OFFSET_CM = 3.2;   // тепловий екран: ві
 export function primaryOvalLayout(cfg, steelCm) {
   const { openingW, openingBottom } = doorOpening(cfg, steelCm);
   const low = isTubeDoor(cfg) ? tubeDoorAirSlots(cfg) : null;
-  const yCm = low ? low.yCm : clamp(openingBottom * 0.45, steelCm * 3, 20);
+  const wantY = low ? low.yCm : clamp(openingBottom * 0.45, steelCm * 3, 20);
   const ovalWCm = low ? openingW * TUBE_DOOR.slotWShare : clamp(openingW * 0.26, 4, 12);
-  const ovalHCm = low ? low.hCm : clamp(yCm * 0.5, 1.6, 3.0);
+  const ovalHCm = low ? low.hCm : clamp(wantY * 0.5, 1.6, 3.0);
   const xCm = openingW * (low ? TUBE_DOOR.slotXShare : 0.2);
   const overlapCm = PRIMARY_GATE_OVERLAP_CM;
+  // Плита засувки нижнього входу заходить на передню стінку знизу: нижній упор заслінки стоїть над нею (низькі корпуси).
+  const plateUpCm = low ? 0 : intakeSlideLayout(bottomIntakeGeometry(cfg))?.upCm || 0;
+  const yCm = plateUpCm > 0 ? Math.max(wantY, plateUpCm + 0.2 + PRIMARY_STOP_H_CM + (ovalHCm + 2 * overlapCm) / 2) : wantY;
   return {
     round: Boolean(low), yCm, ovalWCm, ovalHCm, xCm, openingW, openingBottom, overlapCm,
     gateWCm: 2 * xCm + ovalWCm + 2 * overlapCm, gateHCm: ovalHCm + 2 * overlapCm, gateTCm: AIR_PLATE_T_CM,
@@ -810,6 +908,12 @@ export function primaryOvalLayout(cfg, steelCm) {
   };
 }
 
+// Місце від верху напрямних відкритої заслінки до низу дверцят (планки). Менше нуля - напрямні заходять під раму й шнур дверцят.
+export function primaryGateRoomCm(cfg, steelCm) {
+  const o = primaryOvalLayout(cfg, steelCm);
+  return o.openingBottom - DOOR_OVERLAP_CM - (o.guideYCm + o.guideHCm / 2);
+}
+
 // Підйом заслінки над положенням «закрито»: 0 % - лежить на отворах із нахлестом; інакше нахлест вибрано і
 // відкрита ВИСОТА отвору дорівнює openPct від його висоти (площа еліпса при цьому близька до того самого відсотка).
 export function primaryGateLiftCm(layout, openPct) {
@@ -817,25 +921,96 @@ export function primaryGateLiftCm(layout, openPct) {
   return pct > 0 ? layout.overlapCm + layout.ovalHCm * (pct / 100) : 0;
 }
 
-// Заслінка вторинного повітря перед трубою: розмір деталі той самий у 3D і в BOM.
-export function secondaryDamperLayout(cfg) {
-  const chW = safeNum(cfg?.secondaryAir?.channelWidthCm, 5);
-  const tubeR = clamp(chW * 0.14, 0.8, 1.5);
-  const housingCm = clamp(tubeR * 3.2, 3, 6);
-  return { tubeR, housingCm, flapCm: housingCm * 0.85, tCm: AIR_PLATE_T_CM };
+// Поперечна труба вторинного повітря (нержавійка, стінка 1,5 мм, купується готовою). Повітря заходить у неї з обох кінців, тож
+// діаметр - найменший із ряду, за якого два просвіти разом на 15 % більші за площу її отворів.
+export const SECONDARY_TUBE_WALL_CM = 0.15, SECONDARY_TUBES_CM = [3.2, 3.8, 4.5, 5.1];
+export function secondaryTubeOdCm(cfg) {
+  const need = 1.15 * secondaryHolePattern(cfg).areaCm2;
+  return SECONDARY_TUBES_CM.find((od) => 2 * PI_C * ((od - 2 * SECONDARY_TUBE_WALL_CM) / 2) ** 2 >= need) || SECONDARY_TUBES_CM[SECONDARY_TUBES_CM.length - 1];
 }
 
-// Задні підігрівальні стояки: довжина короба та сама у 3D і в BOM. Стояк не може бути вищим за поперечну трубу
-// під бафлем, тому preheatLengthCm тут лише верхня межа.
+// Задні підігрівальні стояки й перемички від них до поперечної труби: ті самі у 3D і в BOM. Стояк стоїть на днищі над своїм
+// вікном і доходить до верху перемички; перемичка йде вздовж бокової стінки вперед, а кінець труби входить в отвір у її
+// внутрішній грані. Довжину задає місце труби під бафлем, тож preheatLengthCm (число для розрахунку підігріву) її не змінює.
 export function secondaryRiserLayout(cfg) {
   const w = +cfg.dimensions.widthCm, d = +cfg.dimensions.depthCm, h = +cfg.dimensions.heightCm;
   const steelT = Math.min(cfg.materials.steelThicknessMm / 10, w / 6, d / 6, h / 8);
   const baffleY = Math.max(steelT * 4, Math.min(h - steelT * 2, cfg.baffle.heightCm));
-  const secTubeY = Math.max(18, baffleY - clamp(baffleY * 0.12, 3, 6));
-  const riserH = Math.max(10, Math.min(cfg.secondaryAir.preheatLengthCm, secTubeY - 8));
-  // З нижнім входом стояк стоїть на днищі (над отвором, крізь який його годує канал), без нього - висить на 8 см.
-  const y0 = bottomIntakeGeometry(cfg).buildable ? steelT : 8;
-  return { secTubeY, riserH, y0, lenCm: 8 + riserH - y0 };
+  const chW = clamp(safeNum(cfg.secondaryAir.channelWidthCm, 5), 2, 12), chD = clamp(safeNum(cfg.secondaryAir.channelDepthCm, 4), 2, 10);
+  // Перемичка вища за стояк, коли труба з отворами товста: отвір під неї має влізти в грань між двома стінками по 3 мм.
+  const odCm = secondaryTubeOdCm(cfg), armH = Math.max(chD, [4, 5, 6, 8].find((v) => v >= odCm + 0.8) ?? Math.ceil(odCm + 0.8));
+  // Стояк стоїть під заднім, найнижчим краєм похилої пластини: 8 мм над ним (із заглушкою 3 мм) лишаються й там.
+  const B = plateBaffleLayout(cfg, steelT), drop = B.lenCm / 2 * Math.abs(Math.sin(B.a));
+  const secTubeY = Math.max(18, baffleY - Math.max(clamp(baffleY * 0.12, 3, 6), armH / 2 + steelT / 2 + 0.8 + drop));
+  const innerD = Math.max(10, d - steelT * 2), g = bottomIntakeGeometry(cfg), y0 = steelT, zRear = -innerD / 2;
+  const tubeZ = -innerD * 0.08, armZ0 = zRear + chD, armZ1 = tubeZ + odCm / 2 + 0.8;
+  return {
+    secTubeY, y0, lenCm: Math.max(10, secTubeY + armH / 2 - y0), chW, chD, wallT: 0.3, x: g.riserX, z: g.riserZ, tubeZ, odCm,
+    arm: { lenCm: Math.max(1, armZ1 - armZ0), hCm: armH, z0: armZ0, z1: armZ1, yCm: secTubeY },
+  };
+}
+
+// Футерування старої конструкції: ті самі деталі, що й у рами (frameLiningLayout), у тій самій формі. Стояки стоять на днищі в
+// задніх кутах, тож усе, крім задньої ізоляції, починається перед ними, а вона стоїть між ними. Верх - під кутниками бафля.
+// notch - виріз у верхньому задньому куті бокових плит: там проходить перемичка від стояка до труби.
+export function plateLiningLayout(cfg) {
+  const w = +cfg.dimensions.widthCm, d = +cfg.dimensions.depthCm, h = +cfg.dimensions.heightCm;
+  const s = Math.min(cfg.materials.steelThicknessMm / 10, w / 6, d / 6, h / 8), brickT = Math.min(cfg.materials.firebrickThicknessCm, 12);
+  const ins = cfg.thermal?.insulationThicknessCm, insT = clamp(ins == null ? 3 : +ins, 0, 8), gap = BAFFLE_FRAME.liningGapCm;
+  const innerW = Math.max(10, w - 2 * s), innerD = Math.max(10, d - 2 * s), zR = -innerD / 2, R = secondaryRiserLayout(cfg), B = plateBaffleLayout(cfg, s);
+  const angle = baffleAngleSizeCm(cfg), angleLen = clamp(innerD * 0.5, 6, 24), linerT = insT + brickT;
+  // Під кутником і під найнижчим краєм похилої пластини (він далі за кінець кутника): бафль лежить на кутниках, а не на футеруванні.
+  const tilt = Math.abs(Math.sin(B.a)), underB = B.yCm - s / 2 - Math.max(angle.tCm + angleLen / 2 * tilt + 0.1, B.lenCm / 2 * tilt + 0.2);
+  const linerTopY = Math.max(s + linerT + 8, Math.min(h - 2 * s - insT, underB));
+  const z0 = zR + Math.max(insT, R.chD + gap), front = innerD / 2, brickFront = front - Math.max(insT, 1.5); // щілина за порогом: крізь неї йде повітря до дров
+  const brickW = Math.max(10, innerW - 2 * insT), brickD = Math.max(10, brickFront - z0), insD = Math.max(10, front - z0);
+  const insH = linerTopY - s, brickH = Math.max(6, insH - linerT), brickY = s + linerT + brickH / 2, sideInsH = Math.max(6, insH - insT);
+  const inBetween = Math.max(6, brickW - 2 * (brickT + gap)), notchH = linerTopY - (R.secTubeY - R.arm.hCm / 2 - gap);
+  const rearNotchW = inBetween / 2 - (R.x - R.chW / 2 - gap); // на стільки задня цегла заходить під перемичку
+  return {
+    linerTopY,
+    floorBrick: { w: brickW, d: brickD, t: brickT, x: 0, y: s + insT + brickT / 2, z: z0 + brickD / 2 },
+    lip: { w: inBetween, d: brickT, t: brickT, x: 0, y: s + linerT + brickT / 2, z: brickFront - brickT / 2 },
+    sideBrick: { w: brickD, h: brickH, t: brickT, x: innerW / 2 - insT - brickT / 2, y: brickY, z: z0 + brickD / 2 },
+    rearBrick: { w: inBetween, h: brickH, t: brickT, x: 0, y: brickY, z: z0 + brickT / 2 },
+    floorIns: insT > 0 ? { w: innerW, d: insD, t: insT, x: 0, y: s + insT / 2, z: z0 + insD / 2 } : null,
+    sideIns: insT > 0 ? { w: insD, h: sideInsH, t: insT, x: innerW / 2 - insT / 2, y: s + insT + sideInsH / 2, z: z0 + insD / 2 } : null,
+    rearIns: insT > 0 ? { w: Math.max(6, 2 * (R.x - R.chW / 2) - 1), h: insH, t: insT, x: 0, y: s + insH / 2, z: zR + insT / 2 } : null,
+    notch: notchH > 0 ? { d: Math.min(brickD, R.arm.z1 + gap - z0), h: Math.min(brickH, notchH) } : null,
+    rearNotch: notchH > 0 && rearNotchW > 0.05 ? { w: rearNotchW, h: Math.min(brickH, notchH) } : null,
+  };
+}
+
+// Дрібні деталі дверцят зі смуги, см: шнур на корпусі, склокераміка зовні на рамі, її притиски й упори, підставки петель,
+// зачіп засувки на передній стінці збоку від дверцят.
+// Дрібні деталі - з листа 3 мм (як і решта дрібних), щоб не купувати заради них окремого листа.
+// Засувка працює, як у дверцятах із труби: важіль із ручкою висить на осі, його кінець заходить за полицю скоби на стінці.
+// Відчиняють, піднявши ручку вбік, до середини дверцят: кінець важеля йде вниз і виходить з-під полиці; до стояка йому лишено 10 мм.
+export const STRIP_DOOR = {
+  gapCm: 0.7, ropeCm: 1, glassTCm: 0.4, tapeCm: 0.15, clipW: 3, clipH: 2, clipT: 0.3, clipHoleCm: 0.6, clipPitchCm: 20,
+  hingeRCm: 1.2, hingeLenCm: 6, padWCm: 1, mountTCm: 1.6, // кріплення 16 мм: важіль проходить над головками гвинтів притисків (7 + 3 + 5 мм)
+  leverTCm: 0.6, leverHCm: 5, leverHoleXCm: 1.1, leverHoleYCm: 1.5, leverScrewCm: [1.4, 2.8], pivotDCm: 0.8, handleLenCm: 14, handleRCm: 1.1,
+  hookTCm: 0.4, hookWCm: 3, hookInCm: 3.5, hookOverCm: 1.1, hookRoomCm: 1, hookLapCm: 0.8, hookPlayCm: 0.1, hookUpCm: 1, hookBendCm: 0.7,
+};
+export function stripDoorLayout(cfg, steelCm) {
+  const D = STRIP_DOOR, o = doorOpening(cfg, steelCm), pane = doorGlassSize(cfg, steelCm), f = +cfg.door.frameThicknessCm, w = +cfg.dimensions.widthCm;
+  // Притисків на планці парна кількість: посередині вільного боку стоїть засувка.
+  const free = Math.max(1, Math.min(f, +cfg.door.glassInsetCm) - 0.2), perSide = 2 * Math.max(1, Math.ceil(pane.hCm / D.clipPitchCm / 2));
+  // Від стінки назовні: рама, кріплення (підіймає важіль над склом і притисками), важіль, полиця скоби.
+  const edge = o.doorW / 2, front = D.gapCm + f, mountX = edge - free / 2 - 0.1, leverQ = front + D.mountTCm, leverFront = leverQ + D.leverTCm;
+  const hookIn = Math.min(D.hookInCm, w / 2 - steelCm - shellLipCm(steelCm) - edge - D.hookTCm), leverW = D.leverHoleXCm + (edge - mountX) + hookIn - D.hookRoomCm;
+  const hookOut = leverFront + D.hookPlayCm + D.hookTCm, lip = hookIn + D.hookTCm - Math.min(D.hookOverCm, hookIn - D.hookRoomCm - D.hookLapCm);
+  return {
+    ...o, pane, gapCm: D.gapCm, frontQ: front, // зовнішня грань рами від передньої стінки
+    glassQ: front + D.tapeCm + D.glassTCm / 2, ropeCm: Math.ceil((2 * (o.openingW + o.openingH) + 4.8) * 1.03),
+    clips: 2 * perSide, tapeCm: Math.ceil(2 * (pane.wCm + pane.hCm) + 2 * perSide * D.clipW + 4),
+    // Петля стоїть збоку від рами й торкається її переднього ребра; підставка тримає на передній стінці нижню половину, верхня - на рамі.
+    hinge: { x: edge + D.hingeRCm, q: front }, pad: { h: D.hingeLenCm / 2, w: D.padWCm, d: front - D.hingeRCm },
+    mount: { w: free, h: f + 1.6, t: D.mountTCm, x: mountX },
+    lever: { w: leverW, h: D.leverHCm, t: D.leverTCm, holeX: D.leverHoleXCm, holeY: D.leverHoleYCm, screws: D.leverScrewCm, x: mountX - D.leverHoleXCm + leverW / 2, y: D.leverHoleYCm - D.leverHCm / 2, q: leverQ + D.leverTCm / 2 },
+    handle: { x: mountX, y: -D.leverScrewCm[0] + 0.4 - D.handleLenCm / 2, q: leverFront + D.handleRCm + 0.1, lenCm: D.handleLenCm, rCm: D.handleRCm },
+    catch: { w: D.hookWCm, t: D.hookTCm, in: hookIn, x: edge + hookIn + D.hookTCm / 2, y: D.hookUpCm, out: hookOut, lip, blank: hookOut + lip - D.hookBendCm },
+  };
 }
 
 // Висота димової полиці - одна формула для 3D, BOM і перевірки, що козирок air-wash під нею вміщується.
@@ -920,14 +1095,8 @@ export function airWashLayout(cfg, steelCm) {
 // Переріз збоку: козирок із боковинками - прямокутник, бафль і плита - нахилені смуги тих самих розмірів і положень,
 // що в stove-builder.js. Дотик (перетин до 0,2 мм) колізією не вважається.
 function hoodHitsBaffle(cfg, steelCm, yBottom, yTop, zBack) {
-  const h = +cfg.dimensions.heightCm, d = +cfg.dimensions.depthCm;
-  const innerD = Math.max(10, d - steelCm * 2);
-  const gap = Math.min(+cfg.baffle.frontGapCm, innerD * 0.45);
-  const halfL = Math.max(8, innerD - gap) / 2;
-  const baffleY = Math.max(steelCm * 4, Math.min(h - steelCm * 2, cfg.baffle.heightCm));
-  const refr = cfg.thermal?.baffleRefractoryThicknessCm;
-  const refrT = clamp(refr == null ? 3 : +refr, 0, 8);
-  const a = (+cfg.baffle.angleDeg || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const d = +cfg.dimensions.depthCm, { yCm: baffleY, refrT, a, gapCm: gap, lenCm } = plateBaffleLayout(cfg, steelCm);
+  const halfL = lenCm / 2, c = Math.cos(a), s = Math.sin(a);
   const box = [[yBottom, zBack], [yBottom, d / 2 - steelCm], [yTop, zBack], [yTop, d / 2 - steelCm]];
   const axes = [[1, 0], [0, 1], [c, s], [-s, c]];
   const span = (pts, [ay, az]) => { const p = pts.map(([y, z]) => y * ay + z * az); return [Math.min(...p), Math.max(...p)]; };
@@ -962,7 +1131,7 @@ function frameIntakeGeometry(cfg) {
   const minPathCm2 = Math.min(slotW * slotH, fixedPathCm2);
   return {
     enabled, buildable, square: true, tubeT: T, tubeWallT: L.wallT, rearEdgeCm,
-    ductW: on(T), ductH: on(T), ductD: on(T), ductLenCm: round1(on(d - rearEdgeCm - T)), armSpanCm: round1(on(w - steelT * 2)),
+    ductW: on(T), ductH: on(T), ductD: on(T), ductLenCm: round1(on(d - rearEdgeCm - T + shellLipCm(steelT))), armSpanCm: round1(on(w - steelT * 2)),
     slotW: round1(slotW), slotH: round1(slotH), slotAreaCm2: round2(slotW * slotH), targetSlotCm2: round2(on(slotW * slotH)), holesCm2: round2(holesCm2),
     armAreaCm2: round2(armAreaCm2), ductAreaCm2: round2(ductAreaCm2), windowsCm2: round2(windowsCm2), risersCm2: round2(windowsCm2),
     fixedPathCm2: round2(fixedPathCm2), minPathCm2: round2(minPathCm2), choked: buildable && minPathCm2 + 0.01 < holesCm2,
@@ -970,18 +1139,23 @@ function frameIntakeGeometry(cfg) {
     riserX: L.riserX, riserZ: L.riserZ, holeW: L.bore, holeDepth: L.bore, holeZ: L.riserZ, armHalfW: w / 2 - steelT, steelT,
   };
 }
-// Засувка повітря бафля (рама): плита зі зсунутою щілиною, дві напрямні й повзун, що ходить праворуч. Закритий повзун
-// перекриває щілину на SLIDE_OVER_CM з кожного боку, тож перші 8 мм ходу вона ще закрита.
-const SLIDE_OVER_CM = 0.8, SLIDE_MARGIN_CM = 0.4, SLIDE_PLAY_CM = 0.1;
+// Повзун нижнього входу (обидві конструкції): плита зі зсунутою щілиною, дві напрямні й повзун, що ходить праворуч. Закритий
+// повзун перекриває щілину на SLIDE_OVER_CM з кожного боку, тож перші 8 мм ходу вона ще закрита, а далі відкрито рівно
+// стільки, скільки показує повзунок (shiftAt). Плита перекриває й торець каналу із запасом SLIDE_WELD_CM на шов.
+// stopX - де на плиті, від її лівого краю, стоїть точка-упор: повзун, що вперся в неї, лишає INTAKE_MIN_STOP_PCT % щілини.
+const SLIDE_OVER_CM = 0.8, SLIDE_MARGIN_CM = 0.4, SLIDE_PLAY_CM = 0.1, SLIDE_WELD_CM = 0.5;
 export function intakeSlideLayout(intake) {
-  if (!intake?.square || !intake.buildable) return null;
+  if (!intake?.buildable) return null;
   const w = intake.slotW + 2 * SLIDE_OVER_CM, h = intake.slotH + 1, travel = intake.slotW + SLIDE_OVER_CM;
   const spacer = { w: 0.9, t: 0.4 }, cover = { w: 1.4, t: 0.3 };
-  const plateW = w + travel + 2 * SLIDE_MARGIN_CM, plateH = h + 2 * (spacer.w + SLIDE_PLAY_CM), slotX = SLIDE_MARGIN_CM + w / 2;
+  const slotX = Math.max(SLIDE_MARGIN_CM + w / 2, intake.ductW / 2 + SLIDE_WELD_CM), plateW = slotX + travel + w / 2 + SLIDE_MARGIN_CM;
+  const guideH = h + 2 * (spacer.w + SLIDE_PLAY_CM), plateH = Math.max(guideH, intake.ductH + 2 * SLIDE_WELD_CM);
+  const shiftAt = (share) => (share > 0 ? SLIDE_OVER_CM + share * intake.slotW : 0), minShare = INTAKE_MIN_STOP_PCT / 100;
   return {
     w, h, t: 0.3, travel, over: SLIDE_OVER_CM, plateW, plateH, plateT: 0.3, slotX, plateX: plateW / 2 - slotX, spacer, cover,
+    spacerY: (guideH - spacer.w) / 2, coverY: (guideH - cover.w) / 2, guideInCm: (plateH - guideH) / 2, // напрямна від краю плити
     knobIn: 0.8, knobR: 0.25, upCm: plateH / 2 - intake.ductH / 2, // на стільки плита вища за низ днища
-    shiftAt: (share) => (share > 0 ? SLIDE_OVER_CM + share * intake.slotW : 0),
+    shiftAt, stopX: slotX + shiftAt(minShare) - w / 2, minOpen: minShare * intake.slotW, strokeCm: (1 - minShare) * intake.slotW, // хід від упора до повного відкриття
   };
 }
 // Відношення щілини до отворів: у пластини сталий множник, у рами - з розмірів труб (потрібне фізиці).
@@ -1025,22 +1199,22 @@ export function bottomIntakeGeometry(cfg) {
   const armAreaCm2 = buildable ? 2 * ductD * ductH : 0;
   const ductAreaCm2 = buildable ? ductW * ductH : 0;
 
-  const innerW = Math.max(10, w - steelT * 2);
   const innerD = Math.max(10, d - steelT * 2);
-  const riserX = Math.max(2, innerW / 2 - chW / 2 - 1);
+  const riserX = secondaryChannelX(cfg).x;
   const riserZ = -innerD / 2 + chD / 2;
   // Отвір у днищі під стояком — перетин сліду стояка й сліду колектора.
   // Саме тому колектор тиснеться до задньої кромки: слід ніжки починається
   // на 3.5 см від неї, а отвір закінчується на 3.0 см.
-  const holeDepth = Math.max(0, ductD - steelT);
-  const holeZ = -d / 2 + (steelT + ductD) / 2;
+  // Передній край вікна - по внутрішній грані стінки колектора (2 мм): інакше виріз лишав би щілину повз повзун.
+  const holeEnd = ductD - 0.2, holeDepth = Math.max(0, holeEnd - steelT);
+  const holeZ = -d / 2 + (steelT + holeEnd) / 2;
   const holeW = Math.max(1, chW - 1);
   const armHalfW = riserX + chW / 2;
   // Вузьке місце шляху. Враховуємо ВСІ перерізи: щілину, канал, колектор,
   // два вікна в днищі під стояками і самі стояки. Якщо найвужчий менший за
   // отвори труби — потік задає канал, а не отвори, і «повзун керує вторинним
   // повітрям» перестає бути правдою.
-  const windowsCm2 = buildable ? 2 * holeW * holeDepth : 0;
+  const windowsCm2 = buildable ? 2 * holeW * Math.max(0, holeDepth - 0.3) : 0; // 3 мм ззаду закриває стінка стояка
   const risersCm2 = buildable ? 2 * chW * chD : 0;
   const fixedPathCm2 = buildable ? Math.min(armAreaCm2, ductAreaCm2, windowsCm2, risersCm2) : 0;
   const minPathCm2 = buildable ? Math.min(slotAreaCm2, fixedPathCm2) : 0;
@@ -1048,7 +1222,7 @@ export function bottomIntakeGeometry(cfg) {
   return {
     enabled, buildable,
     ductW: round1(ductW), ductH: round1(ductH), ductD: round1(ductD),
-    ductLenCm: round1(buildable ? d - ductD : 0),
+    ductLenCm: round1(buildable ? d - ductD + shellLipCm(steelT) : 0),
     armSpanCm: round1(buildable ? armHalfW * 2 : 0),
     slotW: round1(slotW), slotH: round1(slotH),
     slotAreaCm2: round2(slotAreaCm2), targetSlotCm2: round2(targetSlotCm2),
@@ -1128,9 +1302,8 @@ export function validateConfig(cfg) {
   const errors = [];
   const warnings = [];
   const steelCm = cfg.materials.steelThicknessMm / 10;
-  const frame = isFrameBaffle(cfg) ? baffleFrameLayout(cfg) : null, tubeMax = isTubeDoor(cfg) ? tubeDoorMaxCm(cfg) : null;
-  const usableW = tubeMax ? tubeMax.w : cfg.dimensions.widthCm - steelCm * 4;
-  const usableH = tubeMax ? tubeMax.h : cfg.dimensions.heightCm - steelCm * 4;
+  const frame = isFrameBaffle(cfg) ? baffleFrameLayout(cfg) : null;
+  const { w: usableW, h: usableH } = doorMaxCm(cfg, steelCm);
   const doorW = cfg.door.widthCm;
   const doorH = cfg.door.heightCm;
   const primarySpan = (cfg.primaryAir.holeCount - 1) * cfg.primaryAir.holeSpacingCm;
@@ -1140,7 +1313,7 @@ export function validateConfig(cfg) {
   if (doorH > usableH + 1e-6) errors.push({ code: 'DOOR_TOO_HIGH', values: { doorH, usableH } });
   // Рама з труби перевіряється своєю розкладкою: місце над переднім краєм, над подом і для вільних половинок.
   if (frame && !frame.fits) errors.push({ code: 'BAFFLE_FRAME_NO_ROOM', values: { w: cfg.dimensions.widthCm, d: cfg.dimensions.depthCm, h: cfg.dimensions.heightCm } });
-  if ((frame || tubeMax) && !newDesignChecked(cfg)) warnings.push({ code: 'NEW_DESIGN_UNCHECKED', values: { ...FRAME_CHECKED_CM, ...FRAME_CHECKED_BAFFLE, door: FRAME_CHECKED_DOOR_CM, steel: FRAME_CHECKED_STEEL_MM, brick: FRAME_CHECKED_BRICK_CM } });
+  if ((frame || isTubeDoor(cfg)) && !newDesignChecked(cfg)) warnings.push({ code: 'NEW_DESIGN_UNCHECKED', values: { ...FRAME_CHECKED_CM, ...FRAME_CHECKED_BAFFLE, door: FRAME_CHECKED_DOOR_CM, steel: FRAME_CHECKED_STEEL_MM, brick: FRAME_CHECKED_BRICK_CM } });
   if (!frame && cfg.baffle.heightCm >= cfg.dimensions.heightCm - steelCm * 3) {
     errors.push({ code: 'BAFFLE_TOO_HIGH', values: { height: cfg.baffle.heightCm } });
   }
@@ -1193,8 +1366,15 @@ export function validateConfig(cfg) {
   // Козирок air-wash фізично не вміщується: піч із такими дверцятами в залізі не скласти. Дверцята без скла: козирка немає.
   const wash = airWashLayout(cfg, steelCm);
   if (wash && !wash.underShelf) warnings.push({ code: frame ? 'AIRWASH_HITS_LID' : 'AIRWASH_HITS_SHELF', values: { door: cfg.door.heightCm } });
+  // Автопідбір опустив дверцята нижче за обрані, бо над ними не піднялася б заслінка повітря до дров: кажемо про це.
+  if (!isTubeDoor(cfg) && +cfg.door.preferredHeightCm >= doorH + 1 && doorH + 1 <= cfg.dimensions.heightCm - 10
+    && primaryGateRoomCm({ ...cfg, door: { ...cfg.door, heightCm: doorH + 1 } }, steelCm) < 0) {
+    warnings.push({ code: 'DOOR_LOWERED', values: { door: doorH, wanted: +cfg.door.preferredHeightCm } });
+  }
+  // Найнижчі корпуси: заслінка не піднімається повністю навіть під найнижчими дверцятами.
+  if (!isTubeDoor(cfg) && doorH <= 20 && primaryGateRoomCm(cfg, steelCm) < 0) warnings.push({ code: 'GATE_LOW', values: {} });
   if (wash && !wash.clearOfBaffle) warnings.push({ code: 'AIRWASH_HITS_BAFFLE', values: { door: cfg.door.heightCm } });
-  const hoodDepth = (cfg.dimensions.depthCm / 2 - steelCm) - (cfg.chimney.diameterCm / 2 * 1.08) - 1.5 - (-cfg.dimensions.depthCm * 0.2);
+  const hoodDepth = (cfg.dimensions.depthCm / 2 - steelCm) - (cfg.chimney.diameterCm / 2 * 1.08) - 1.5 - flueAxisZ(cfg);
   if (!frame && hoodDepth < 5) warnings.push({ code: 'GAS_HOOD_TIGHT', values: { depth: +hoodDepth.toFixed(1) } });
 
   // Нижній вхід secondary. Це ПОПЕРЕДЖЕННЯ, а не помилка: піч без каналу
@@ -1255,7 +1435,6 @@ export function applyModePreset(cfg, modeName) {
   cfg.operation.secondaryAirPct = p.secondaryAirPct;
   cfg.airWash.gapCm = p.airWashGapCm;
   cfg.airWash.intakePct = p.airWashIntakePct;
-  cfg.baffle.airflowPct = p.baffleAirflowPct;
   cfg.operation.flameIntensity = p.flameIntensity;
   return normalizeConfig(cfg);
 }
