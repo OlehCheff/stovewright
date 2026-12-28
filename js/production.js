@@ -59,7 +59,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // Символ зварного шва ISO 2553 (система A).
 // (x,y) — точка шва (вістря стрілки); (kx,ky) — злам стрілки/початок опорної лінії.
 // w — {id, type:'fillet'|'butt-I'|'butt-V', a, s, sides:'arrow'|'both', allAround, flush, stitch, tail}
-// compact — лише гліф + хвіст (на виді); інакше — повний символ (у таблиці швів).
+// compact — лише гліф + хвіст із номером шва; інакше — повний символ. У таблиці швів стоять обидва.
 export function weldSymbolSVG(x, y, kx, ky, w, { refLen = 26, compact = true, color = '#172033' } = {}) {
   const dir = kx >= x ? 1 : -1;
   const rx2 = kx + dir * refLen;

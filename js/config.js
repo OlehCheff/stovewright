@@ -773,7 +773,11 @@ export function plateBaffleLayout(cfg, steelCm) {
   const refr = cfg.thermal?.baffleRefractoryThicknessCm, refrT = clamp(refr == null ? 3 : +refr, 0, 8);
   const a = (+cfg.baffle.angleDeg || 0) * Math.PI / 180;
   const midTopY = refrT > 0 ? yCm + steelCm / 2 + refrT / 2 + refrT / 2 / Math.cos(a) : yCm + steelCm / 2 / Math.cos(a);
-  return { gapCm, lenCm, yCm, zCm, refrT, a, topYAt: (z) => midTopY - (z - zCm) * Math.tan(a) };
+  const riseCm = lenCm / 2 * Math.sin(a), underCm = steelCm / 2 * Math.cos(a);
+  return {
+    gapCm, lenCm, yCm, zCm, refrT, a, topYAt: (z) => midTopY - (z - zCm) * Math.tan(a),
+    rearLowCm: yCm + riseCm - underCm, frontLowCm: yCm - riseCm - underCm, frontEndZ: zCm + lenCm / 2 * Math.cos(a), // нижні краї ззаду й спереду, передній кінець
+  };
 }
 
 // Панелі корпусу в розмір різу (обидві конструкції), см. Дно й верх - на весь слід печі, бокові стінки стоять між ними, а задня
@@ -803,8 +807,9 @@ export function flueCollarLayout(dia) {
 // Задній тепловий екран: лист, що починається за 2 см від низу корпусу. Навпроти люка чистки - виріз; коли люк виходить на
 // край екрана, екран закінчується під ним. Із заднім виходом екран закінчується під коміром.
 export const SHIELD_Y0_CM = 2, SHIELD_HATCH_R_CM = 4.6, SHIELD_POSTS = 4;
+export const sideShieldHCm = (cfg) => Math.min(cfg.dimensions.heightCm - 4, cfg.dimensions.heightCm * 0.78);
 export function rearShieldLayout(cfg, steelCm) {
-  const w = +cfg.dimensions.widthCm, h = +cfg.dimensions.heightCm, full = Math.min(h - 4, h * 0.78), rl = rearOutletLayout(cfg);
+  const w = +cfg.dimensions.widthCm, full = sideShieldHCm(cfg), rl = rearOutletLayout(cfg);
   if (cfg.chimney?.outlet === 'rear') return { wCm: w - 4, hCm: Math.max(6, Math.min(full, rl.yCm - rl.collarR - 6)), hatchYCm: null };
   const hatch = cleanoutPortLayout(cfg, steelCm), top = SHIELD_Y0_CM + full;
   if (!hatch || hatch.yCm - SHIELD_HATCH_R_CM >= top) return { wCm: w - 4, hCm: full, hatchYCm: null };
@@ -825,6 +830,24 @@ export function gasPathLayout(cfg, steelCm) {
   return { innerW, shelfY, shelfDCm: Math.max(1, d / 2 - steelCm - wallZ - steelCm / 2), wallHCm, wallZ, passCm: shelfY - wallHCm - top.topYAt(wallZ), needCm };
 }
 
+// Верхній вихід у стінний димохід: підйом над верхом печі й горизонталь назад, між осями труб. Єдине джерело для 3D, BOM і креслення.
+export const wallFlueLayout = (cfg) => ({ riseCm: Math.min(cfg.chimney.heightCm * 0.5, 40), runCm: cfg.dimensions.depthCm / 2 + flueAxisZ(cfg) + rearOutletLayout(cfg).connectorCm });
+
+// Третинна труба й каталітичний стільник (опції; null - вимкнено). Єдине джерело для 3D, BOM і креслення.
+export function tertiaryLayout(cfg, steelCm) {
+  if (!cfg.combustion?.tertiary?.enabled) return null;
+  const zCm = -Math.max(10, +cfg.dimensions.depthCm - steelCm * 2) * 0.3, top = isFrameBaffle(cfg) ? baffleFrameLayout(cfg) : plateBaffleLayout(cfg, steelCm);
+  return { zCm, yCm: Math.min(+cfg.dimensions.heightCm - steelCm * 3, top.topYAt(zCm) + 1.5), rCm: 0.8, lenCm: Math.max(14, Math.max(10, +cfg.dimensions.widthCm - steelCm * 2) * 0.8) };
+}
+// upright: у заднього виходу стільник стоїть вертикально, впритул до коміра; інакше лежить під внутрішньою трубою (рама - під кришкою).
+export function catalystLayout(cfg, steelCm) {
+  if (!cfg.combustion?.catalyst?.enabled) return null;
+  const rCm = +cfg.chimney.diameterCm / 2, tCm = 2.5;
+  if (cfg.chimney?.outlet === 'rear') return { upright: true, rCm, tCm, yCm: rearOutletLayout(cfg).yCm, zCm: -cfg.dimensions.depthCm / 2 + steelCm + 2.5 };
+  const bell = flueBellLayout(cfg, steelCm);
+  return { upright: false, rCm, tCm, yCm: bell ? bell.bottomCm - CATALYST_DROP_CM + tCm / 2 : cfg.dimensions.heightCm - steelCm - 0.3 - tCm / 2, zCm: flueAxisZ(cfg) };
+}
+
 // Люк чистки в задній панелі: центр по висоті й радіуси отвору та кришки (см), одразу НАД плитою бафля - там, де осідають
 // сажа й попіл. Нижче бафля він був би за шамотом і нічого не чистив би.
 // Єдине джерело для 3D (stove-builder.js) і розкладки DXF (bom.js). steelCm
@@ -836,7 +859,8 @@ export function cleanoutPortLayout(cfg, steelCm) {
   if (isFrameBaffle(cfg) || cfg.chimney?.outlet === 'rear') return null;
   const h = +cfg.dimensions.heightCm, d = +cfg.dimensions.depthCm;
   const yCm = plateBaffleLayout(cfg, steelCm).topYAt(-d / 2 + steelCm) + 0.3 + CLEANOUT_CAP_R_CM;
-  return yCm + CLEANOUT_CAP_R_CM + 0.3 <= h - steelCm ? { yCm, rCm: CLEANOUT_R_CM, capRCm: CLEANOUT_CAP_R_CM } : null;
+  // tubeZ, capZ - де по глибині стоять трубка люка й кришка (мінус - за піччю).
+  return yCm + CLEANOUT_CAP_R_CM + 0.3 <= h - steelCm ? { yCm, rCm: CLEANOUT_R_CM, capRCm: CLEANOUT_CAP_R_CM, tubeZ: [-d / 2 - 1.1, -d / 2 + 0.5], capZ: [-d / 2 - 1.95, -d / 2 - 1.05] } : null;
 }
 
 // Внутрішня димова труба (flue bell) під кришкою, лише у верхнього виходу. Її нижній край стоїть над плитою бафля не нижче,
@@ -902,7 +926,8 @@ export function primaryOvalLayout(cfg, steelCm) {
     // Нижній упор під закритою пластиною, між прокладками напрямних.
     stopWCm: 2 * xCm + ovalWCm + 2 * overlapCm + 0.2, stopHCm: PRIMARY_STOP_H_CM, stopTCm: PRIMARY_STOP_T_CM,
     stopYCm: yCm - (ovalHCm + 2 * overlapCm) / 2 - PRIMARY_STOP_H_CM / 2,
-    // Напрямні: від 5 мм нижче закритої пластини до верхнього краю відкритої (вище не виступають: там рама дверцят).
+    // Напрямні: від 5 мм нижче закритої пластини до верхнього краю відкритої (вище не виступають: там рама дверцят). guideXCm - середина накладки.
+    guideWCm: 1.5, guideXCm: xCm + ovalWCm / 2 + overlapCm + 0.25,
     guideHCm: (ovalHCm + 2 * overlapCm) + (ovalHCm + overlapCm) + PRIMARY_GUIDE_TAIL_CM,
     guideYCm: yCm + (ovalHCm + overlapCm - PRIMARY_GUIDE_TAIL_CM) / 2,
   };

@@ -331,6 +331,7 @@ export const PROD_TXT = {
       frameTray: (r) => `Половинка бафля ${r.lengthMm}×${r.depthMm} мм: люфт ${r.playMm} мм, найменша опора на поличку ${r.bearingMm} мм (≥${r.needMm} мм).`,
     },
     notes: [
+      'Усі розміри на видах у міліметрах. Висоти — від низу корпусу (нижньої грані дна), глибина — від зовнішньої грані задньої панелі. По ширині дверцята, труба й отвори стоять симетрично до середини печі.',
       'W і D — по стінках. Дно й верх на {lip} мм ширші з кожного боку, боковини на {lip} мм довші спереду й ззаду: там лягає зовнішній шов.',
       'Допуски лінійних розмірів деталей — ISO 2768-mK, якщо не вказано інше.',
       'Допуски зварних вузлів (габарити корпусу) — ISO 13920-BF.',
@@ -349,7 +350,7 @@ export const PROD_TXT = {
     notesTubeDoor: [
       'Дверцята: раму з боку печі зачистити врівень; навколо отвору під лінійкою щілина не більше 1 мм; смужка паперу, затиснута дверцятами, ніде не виходить вільно.',
     ],
-    tb: { title: 'Woodstove 2 — виробниче креслення', mass: 'Маса (оцінка)', steel: 'Сталь', scale: 'не в масштабі', date: 'Дата' },
+    tb: { title: 'Woodstove 2 — виробниче креслення', mass: 'Маса (оцінка)', kg: 'кг', steel: 'Сталь', scale: 'не в масштабі', date: 'Дата' },
     unitM: 'м', total: 'Разом швів', tolUnit: 'мм', csvTolLabel: 'ДОПУСКИ', csvNoteLabel: 'ПРИМІТКА', csvSpecLabel: 'Матеріали',
     csvTolerances: "ISO 2768-mK (деталі), ISO 13920-BF (зварні вузли), ISO 9013 (різ); шви ISO 2553, процес 135, ISO 5817-C; зазори вільних деталей уже враховані в розмірах",
   },
@@ -377,6 +378,7 @@ export const PROD_TXT = {
       frameTray: (r) => `Baffle half ${r.lengthMm}x${r.depthMm} mm: play ${r.playMm} mm, smallest bearing on the ledge ${r.bearingMm} mm (>=${r.needMm} mm).`,
     },
     notes: [
+      'All sizes on the views are in millimetres. Heights are from the body underside (the lower face of the bottom), depth from the outer face of the back panel. Across the width, the door, the flue and the holes are symmetric about the middle of the stove.',
       'W and D are measured over the walls. The bottom and top are {lip} mm wider on every side, the side panels {lip} mm longer at the front and rear: the outside weld lies there.',
       'Linear tolerances for parts - ISO 2768-mK unless stated otherwise.',
       'Welded-assembly tolerances (body overall size) - ISO 13920-BF.',
@@ -394,9 +396,57 @@ export const PROD_TXT = {
     notesTubeDoor: [
       'Door: grind the stove side of the frame flush; around the opening the gap under a straightedge is 1 mm at most; a paper strip clamped by the door must not pull out freely anywhere.',
     ],
-    tb: { title: 'Woodstove 2 - production drawing', mass: 'Mass (estimate)', steel: 'Steel', scale: 'not to scale', date: 'Date' },
+    tb: { title: 'Woodstove 2 - production drawing', mass: 'Mass (estimate)', kg: 'kg', steel: 'Steel', scale: 'not to scale', date: 'Date' },
     unitM: 'm', total: 'Total weld', tolUnit: 'mm', csvTolLabel: 'TOLERANCES', csvNoteLabel: 'NOTE', csvSpecLabel: 'Materials',
     csvTolerances: 'ISO 2768-mK (parts), ISO 13920-BF (welded assemblies), ISO 9013 (cutting); welds ISO 2553, process 135, ISO 5817-C; loose-part gaps already included in sizes',
+  },
+};
+
+// Підписи розмірів на видах креслення (js/drawing.js); числа - у мм. Деталі звуться так само, як у BOM і таблиці швів.
+export const DRAW_TXT = {
+  uk: {
+    front: 'Вид спереду', side: 'Розріз збоку (зад ліворуч)', top: (w, d) => `Вид зверху, верх ${w}×${d}`, frontEdge: 'перед',
+    door: (w, h, b) => `дверцята ${w}×${h}, рама ${b}`, opening: (w, h) => `отвір дверцят ${w}×${h}`, glass: (w, h) => `скло ${w}×${h}`, panel: 'без скла',
+    doorDim: (v) => `дверцята ${v}`, doorLow: (v) => `низ дверцят ${v}`, openingY: (v) => `низ отвору дверцят ${v}`,
+    bodyH: 'H корпусу', totalH: 'H загальна', legs: (v) => `ніжки ${v}`,
+    slot: (w, h) => `щілина air-wash ${w}×${h}`, slotY: (v) => `низ щілини air-wash ${v}`,
+    primary: (w, h, c) => `повітря до дров: 2 отвори ${w}×${h}, між центрами ${c}`, primaryY: (v) => `центр отворів до дров ${v}`,
+    gate: (a, b) => `заслінка до дров (primary): верх упора ${a}, низ напрямних ${b}`,
+    intakeSlot: (a, b, w, h) => `нижній вхід: труба ${a}×${b}, щілина ${w}×${h}`,
+    hingesLeft: 'петлі ліворуч, засувка праворуч', hingesRight: 'петлі праворуч, засувка ліворуч', shields: 'тонкі смуги довкола корпусу — теплові екрани',
+    tubeY: (v) => `вісь труби secondary ${v}`, baffleRear: (v) => `низ бафля ззаду ${v}`, baffleFront: (v) => `низ бафля спереду ${v}`,
+    cleanY: (v) => `вісь люка чистки ${v}`, shelfY: (v) => `низ димової полиці ${v}`, bellY: (v) => `низ внутрішньої труби ${v}`, outletY: (v) => `вісь заднього виходу ${v}`,
+    tubeZ: (v) => `від задньої панелі до осі труби secondary ${v}`, holesZ: (v) => `від задньої панелі до отворів повітря ${v}`, holeRowsZ: (v) => `від задньої панелі до середини рядів отворів ${v}`,
+    airHoles: (n, d, a) => `отвори повітря донизу: ${n}×Ø${d}; нахил бафля ${a}°`, frontGap: (v) => `прохід газів перед бафлем ${v}`,
+    clean: (a, b) => `люк чистки: отвір Ø${a}, кришка Ø${b}`,
+    tertiary: (y, z) => `третинна труба: вісь на висоті ${y}, від задньої панелі ${z}`, catalyst: (y) => `каталітичний стільник: низ на висоті ${y}`,
+    collar: (h, v) => `комір димоходу ${h}, над верхом ${v}`, collarRear: (h, v) => `комір димоходу ${h}, за задньою панеллю ${v}`,
+    wallFlue: (a, b) => `до стінного димоходу: підйом ${a}, горизонталь ${b} між осями`,
+    pipe: (v) => `труба Ø${v}`, hole: (v) => `отвір Ø${v}`, connector: (v) => `патрубок ${v}`, tee: 'трійник',
+    rearHole: (d, h) => `задній вихід: труба Ø${d}, отвір у панелі Ø${h}`, legsEdge: 'ніжки — від краю дна',
+    windows: (w, h, x, z) => `2 вікна в дні ${w}×${h}, центри від краю дна: ${x} збоку, ${z} ззаду`,
+  },
+  en: {
+    front: 'Front view', side: 'Side section (rear on the left)', top: (w, d) => `Top view, top plate ${w}×${d}`, frontEdge: 'front',
+    door: (w, h, b) => `door ${w}×${h}, frame ${b}`, opening: (w, h) => `door opening ${w}×${h}`, glass: (w, h) => `glass ${w}×${h}`, panel: 'no glass',
+    doorDim: (v) => `door ${v}`, doorLow: (v) => `door bottom ${v}`, openingY: (v) => `door opening bottom ${v}`,
+    bodyH: 'Body H', totalH: 'Overall H', legs: (v) => `legs ${v}`,
+    slot: (w, h) => `air-wash slot ${w}×${h}`, slotY: (v) => `air-wash slot bottom ${v}`,
+    primary: (w, h, c) => `wood air: 2 holes ${w}×${h}, centres ${c} apart`, primaryY: (v) => `wood air hole centre ${v}`,
+    gate: (a, b) => `wood air (primary) gate: top of the stop ${a}, guides from ${b}`,
+    intakeSlot: (a, b, w, h) => `bottom intake: tube ${a}×${b}, slot ${w}×${h}`,
+    hingesLeft: 'hinges on the left, latch on the right', hingesRight: 'hinges on the right, latch on the left', shields: 'thin strips around the body: heat shields',
+    tubeY: (v) => `secondary tube axis ${v}`, baffleRear: (v) => `baffle underside, rear ${v}`, baffleFront: (v) => `baffle underside, front ${v}`,
+    cleanY: (v) => `cleaning port axis ${v}`, shelfY: (v) => `smoke shelf underside ${v}`, bellY: (v) => `internal flue bell bottom ${v}`, outletY: (v) => `rear outlet axis ${v}`,
+    tubeZ: (v) => `back panel to the secondary tube axis ${v}`, holesZ: (v) => `back panel to the air holes ${v}`, holeRowsZ: (v) => `back panel to the middle of the hole rows ${v}`,
+    airHoles: (n, d, a) => `air holes facing down: ${n}×Ø${d}; baffle slope ${a}°`, frontGap: (v) => `gas passage in front of the baffle ${v}`,
+    clean: (a, b) => `cleaning port: hole Ø${a}, cap Ø${b}`,
+    tertiary: (y, z) => `tertiary tube: axis at height ${y}, ${z} from the back panel`, catalyst: (y) => `catalytic honeycomb: bottom at height ${y}`,
+    collar: (h, v) => `flue collar ${h}, ${v} above the top`, collarRear: (h, v) => `flue collar ${h}, ${v} behind the back panel`,
+    wallFlue: (a, b) => `to the wall chimney: rise ${a}, horizontal run ${b} between axes`,
+    pipe: (v) => `pipe Ø${v}`, hole: (v) => `hole Ø${v}`, connector: (v) => `connector ${v}`, tee: 'tee',
+    rearHole: (d, h) => `rear outlet: pipe Ø${d}, hole in the panel Ø${h}`, legsEdge: 'legs: from the edge of the bottom',
+    windows: (w, h, x, z) => `2 windows in the bottom ${w}×${h}, centres from its edge: ${x} from the side, ${z} from the rear`,
   },
 };
 

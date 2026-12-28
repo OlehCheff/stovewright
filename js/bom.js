@@ -2,10 +2,10 @@
 // Розміри деталей рахуються за тими ж формулами, що й у stove-builder.js,
 // щоб специфікація збігалася з 3D-моделлю 1:1.
 import { PhysicsModel } from './physics-model.js';
-import { doorOpening, DOOR_OVERLAP_CM, rearOutletLayout, cleanoutPortLayout, primaryOvalLayout, intakeSlideLayout, bottomIntakeGeometry, secondaryRiserLayout, airWashLayout, AIR_WASH_BEND_R_CM, AIR_WASH_RIB_H_CM, hasDoorGlass, secondaryHolePattern, baffleAngleSizeCm, LEG_SIZE_CM, TUBE_DOOR, isFrameBaffle, isTubeDoor, baffleFrameLayout, frameLiningLayout, flueAxisZ, legFootprints, doorCenterY, secondaryTubeOdCm, bodyPanels, flueCollarLayout, flueBellLayout, gasPathLayout, plateLiningLayout, stripDoorLayout, STRIP_DOOR, rearShieldLayout, shellLipCm, shellWeldA, SHIELD_Y0_CM, SHIELD_HATCH_R_CM, SHIELD_POSTS, SECONDARY_TUBE_WALL_CM } from './config.js';
+import { doorOpening, DOOR_OVERLAP_CM, rearOutletLayout, cleanoutPortLayout, primaryOvalLayout, intakeSlideLayout, bottomIntakeGeometry, secondaryRiserLayout, airWashLayout, AIR_WASH_BEND_R_CM, AIR_WASH_RIB_H_CM, hasDoorGlass, secondaryHolePattern, baffleAngleSizeCm, LEG_SIZE_CM, TUBE_DOOR, isFrameBaffle, isTubeDoor, baffleFrameLayout, frameLiningLayout, flueAxisZ, secondaryTubeOdCm, tertiaryLayout, wallFlueLayout, catalystLayout, sideShieldHCm, plateBaffleLayout, bodyPanels, flueCollarLayout, flueBellLayout, gasPathLayout, plateLiningLayout, stripDoorLayout, STRIP_DOOR, rearShieldLayout, shellLipCm, shellWeldA, SHIELD_Y0_CM, SHIELD_HATCH_R_CM, SHIELD_POSTS, SECONDARY_TUBE_WALL_CM } from './config.js';
 import { NAME_EN_FRAME, addFrameWelds, addTubeDoorWelds, addFrameFits, addFrameBaffleParts, addLiningParts, addTubeDoorParts, addIntakeSlideParts, addTubeGateParts, tubeGateNote, addFastenerParts } from './bom-frame.js';
 import {
-  ISO2768_M, ISO13920_B, tolFor, steelStrain, stainlessStrain, fireclayStrain,
+  ISO2768_M, tolFor, steelStrain, stainlessStrain, fireclayStrain,
   DESIGN_TEMP_C, FIT_MM, gapPerSideMm, filletA, stitch, weldSymbolSVG, ceilTo,
 } from './production.js';
 import { PROD_TXT, STR } from './i18n.js';
@@ -13,6 +13,7 @@ import { safetyShortLines, safetyDxfNote, dxfAscii } from './safety.js';
 import { buildCutLayout, ELLIPSE_SEGMENTS, slotPoints } from './cutlayout.js';
 import { BLANK_ALLOWANCE, BLANK_ALLOWANCE_PCT } from './thresholds.js';
 import { buildSpec } from './spec.js';
+import { buildDrawingViews } from './drawing.js';
 
 const round = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
 const clampBom = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -98,13 +99,12 @@ export function bomGeometry(cfg) {
   const angleLen = clampBom(innerD * 0.5, 6, 24);
   const { legCm: angleLegCm, tCm: angleTCm } = baffleAngleSizeCm(cfg);
   const tubeLen = secondaryHolePattern(cfg).tubeLenCm;
-  const tertLen = Math.max(14, innerW * 0.8);
   const lining = isFrameBaffle(cfg) ? frameLiningLayout(cfg) : plateLiningLayout(cfg);
   const isRear = cfg.chimney.outlet === 'rear';
   const rl = rearOutletLayout(cfg);
   return {
     w, d, h, legH, steelMm, steelCm, brickT, insT, refrT, innerW, innerD, doorW, doorH, openingW, openingH, openingBottom, openingTop, sideW, frameT,
-    baffleGap, baffleDepth, chimR, chimZ, collarR, bell, gas, sleeve, panels, angleLen, angleLegCm, angleTCm, tubeLen, tertLen, lining, isRear, rl,
+    baffleGap, baffleDepth, chimR, chimZ, collarR, bell, gas, sleeve, panels, angleLen, angleLegCm, angleTCm, tubeLen, lining, isRear, rl,
   };
 }
 
@@ -230,15 +230,16 @@ export function buildFitPlan(cfg) {
   // Передній упор (рішення власника): гарячий бафль росте НАЗАД, передній
   // прохід (frontGap) лишається таким, як у моделі; холодна задня щілина
   // працює як байпас на розпалі.
-  const rearGap = ceilTo(Ld * epsB + FIT_MM.assembly, 0.5);
-  add({ key: 'baffleRear', lengthMm: Ld, tempC: tBaffle, growthMm: round(Ld * epsB, 1), gapMm: rearGap, hotGapMm: round(rearGap - Ld * epsB, 1), frontGapMm: round(g.baffleGap * 10, 0), cutMm: round(Ld - rearGap, 0) });
+  const rearGap = ceilTo(Ld * epsB + FIT_MM.assembly, 0.5), B = plateBaffleLayout(cfg, g.steelCm);
+  add({ key: 'baffleRear', lengthMm: Ld, tempC: tBaffle, growthMm: round(Ld * epsB, 1), gapMm: rearGap, hotGapMm: round(rearGap - Ld * epsB, 1), frontGapMm: round((g.d / 2 - g.steelCm - B.frontEndZ) * 10, 0), cutMm: round(Ld - rearGap, 0) });
   if (g.refrT > 0) add({ key: 'board', lengthMm: Lb, gapMm: FIT_MM.board, cutMm: round(Lb - 2 * FIT_MM.board, 0) });
   const Lt = round(g.tubeLen * 10, 0);
   add({ key: 'tube', lengthMm: Lt, tempC: DESIGN_TEMP_C.stainless, growthMm: round(Lt * epsSS, 1), floatMm: ceilTo(Lt * epsSS + FIT_MM.tubeAxialExtra, 0.5), holeMm: round(secondaryTubeOdCm(cfg) * 10, 0) + FIT_MM.tubeHoleClear });
   }
-  if (cfg.combustion && cfg.combustion.tertiary && cfg.combustion.tertiary.enabled) {
-    const L3 = round(g.tertLen * 10, 0);
-    add({ key: 'tertiary', lengthMm: L3, tempC: DESIGN_TEMP_C.stainless, growthMm: round(L3 * epsSS, 1), floatMm: ceilTo(L3 * epsSS + FIT_MM.tubeAxialExtra, 0.5), holeMm: 16 + FIT_MM.tubeHoleClear });
+  const ter = tertiaryLayout(cfg, g.steelCm);
+  if (ter) {
+    const L3 = round(ter.lenCm * 10, 0);
+    add({ key: 'tertiary', lengthMm: L3, tempC: DESIGN_TEMP_C.stainless, growthMm: round(L3 * epsSS, 1), floatMm: ceilTo(L3 * epsSS + FIT_MM.tubeAxialExtra, 0.5), holeMm: round(ter.rCm * 20, 0) + FIT_MM.tubeHoleClear });
   }
   const Lbr = round(Math.max(g.lining.floorBrick.w, g.lining.sideBrick.w) * 10, 0);
   add({ key: 'brick', lengthMm: Lbr, tempC: DESIGN_TEMP_C.firebrick, growthMm: round(Lbr * epsBr, 1), gapMm: Math.max(FIT_MM.brickMin, gapPerSideMm(Lbr, epsBr, 0.5)) });
@@ -411,7 +412,7 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
     : `отвори в передній плиті під дверцятами; заслінка ходить угору на ${travelMm} мм у напрямних, її тримають дві пружинні смужки; отвір під ручку М6 посередині, за 11 мм від нижнього краю${gateUnderDoor ? '; увага: у верхньому положенні заходить під раму дверцят' : ''}`;
   const gateP = add('Primary — 2 овальні отвори + заслінка', 1, oval.gateWCm, oval.gateHCm, oval.gateTCm, 'сталь 3 мм', isTubeDoor(cfg) ? tubeGateNote(cfg, oval, lang) : gateNote);
   addTubeGateParts(gateP, oval, add, lang);
-  add('Напрямні primary-заслінки (Л/П)', 2, 1.5, oval.guideHCm, 0.7, 'сталь', lang === 'en' ? '4 mm spacer + 3 mm cover; slot for the 3 mm plate' : 'прокладка 4 мм + накладка 3 мм; паз під пластину 3 мм', 'bar');
+  add('Напрямні primary-заслінки (Л/П)', 2, oval.guideWCm, oval.guideHCm, 0.7, 'сталь', lang === 'en' ? '4 mm spacer + 3 mm cover; slot for the 3 mm plate' : 'прокладка 4 мм + накладка 3 мм; паз під пластину 3 мм', 'bar');
   add('Упор primary-заслінки (нижній)', 1, oval.stopWCm, oval.stopHCm, oval.stopTCm, 'сталь', lang === 'en' ? 'weld under the closed plate: without it the gate drops out of the guides' : 'приварити під закритою пластиною: без нього заслінка випаде з напрямних', 'bar');
   // Secondary: 2 стояки + поперечна SS-труба з отворами.
   const intake = bottomIntakeGeometry(cfg);
@@ -487,15 +488,15 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
   } else for (const sx of [-1, 1]) {
     underDoorP.features.push({ key: 'primaryOval', type: 'ellipse', cxMm: mm3(underDoorP.wCm / 2 + sx * oval.xCm), cyMm: up(oval.yCm), rxMm: mm3(oval.ovalWCm / 2), ryMm: mm3(oval.ovalHCm / 2) });
   }
-  if (cfg.combustion && cfg.combustion.tertiary && cfg.combustion.tertiary.enabled) {
+  const ter = tertiaryLayout(cfg, steelCm);
+  if (ter) {
     const fTert = fitByKey.tertiary;
     const tertNote = `${cfg.combustion.tertiary.holeCount}×Ø${cfg.combustion.tertiary.holeDiameterCm} см` + (fTert ? (lang === 'en' ? `; axial float ${fTert.floatMm} mm, hole D${fTert.holeMm} mm` : `; осьовий хід ${fTert.floatMm} мм, отвір Ø${fTert.holeMm} мм`) : '');
-    const tertP = add('Третинна труба (tertiary)', 1, Math.PI * 1.6, g.tertLen, 0.15, 'нерж. 1.5 мм', tertNote, 'tube');
+    const tertP = add('Третинна труба (tertiary)', 1, Math.PI * 2 * ter.rCm, ter.lenCm, 0.15, 'нерж. 1.5 мм', tertNote, 'tube');
     tertP.fitRef = fTert?.id || null;
   }
-  if (cfg.combustion && cfg.combustion.catalyst && cfg.combustion.catalyst.enabled) {
-    add('Каталітичний стільник', 1, cfg.chimney.diameterCm, cfg.chimney.diameterCm, 2.5, 'каталізатор', '', 'purchased');
-  }
+  const cat = catalystLayout(cfg, steelCm);
+  if (cat) add('Каталітичний стільник', 1, cat.rCm * 2, cat.rCm * 2, cat.tCm, 'каталізатор', '', 'purchased');
   // Air-wash: щілина в панелі над дверцятами, за нею гнутий козирок (одна деталь) з боковинками, заслінка на осі, упорні
   // кільця й ручка. Дверцята без скла: жодної з цих деталей та отворів немає.
   const wash = airWashLayout(cfg, steelCm);
@@ -560,11 +561,9 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
       : `Ø${cfg.chimney.diameterCm} см, заглушка ревізії знизу`;
     add('Трійник 90° з ревізією', 1, cfg.chimney.diameterCm, cfg.chimney.diameterCm * 1.3, 0.3, 'сталь', teeNote, 'purchased');
   } else if (cfg.chimney.route === 'wall') {
-    // Верхній вихід у стінний димохід — ті самі формули, що в stove-builder.js:
-    // підйом над кришкою (wallRiseCm), горизонталь назад 0.3·D + патрубок,
+    // Верхній вихід у стінний димохід: підйом над кришкою, горизонталь назад,
     // вертикаль до тієї ж абсолютної висоти, два коліна 90°.
-    const wallRiseCm = Math.min(cfg.chimney.heightCm * 0.5, 40);
-    const runCm = (d / 2 + flueAxisZ(cfg)) + rl.connectorCm; // рама: вісь труби ближче до задньої стінки
+    const { riseCm: wallRiseCm, runCm } = wallFlueLayout(cfg);
     const pipeDev = Math.PI * chimR * 2;
     add('Димохід Ø' + cfg.chimney.diameterCm + ' см — підйом', 1, pipeDev, wallRiseCm, 0.3, 'сталь 3 мм', pipeNote + elbowNote, 'tube');
     const runNote = lang === 'en'
@@ -591,7 +590,7 @@ export function buildBOM(cfg, physicsResult = null, lang = 'uk') {
   // Теплові екрани — лише якщо увімкнені (опція).
   if (cfg.visibility && cfg.visibility.shields) {
     // Задній екран: із заднім виходом коротший (під комір), із люком чистки - з вирізом навпроти нього (rearShieldLayout).
-    const rear = rearShieldLayout(cfg, steelCm), sideH = Math.min(h - 4, h * 0.78);
+    const rear = rearShieldLayout(cfg, steelCm), sideH = sideShieldHCm(cfg);
     const post = (p, half) => { for (const x of [p.wCm / 2 - half, p.wCm / 2 + half]) for (const y of [6 - SHIELD_Y0_CM, p.hCm - 4]) p.features.push({ key: 'shieldPost', type: 'circle', cxMm: mm3(x), cyMm: mm3(y), rMm: 3.5 }); };
     const rearP = add('Тепловий екран — задній', 1, rear.wCm, rear.hCm, 0.3, 'сталь 3 мм', tr('за 30 мм від печі, на 4 втулках', '30 mm from the stove, on 4 stand-offs') + (rear.hatchYCm == null ? '' : tr('; виріз навпроти люка чистки', '; cut-out opposite the cleaning port')));
     if (rear.hatchYCm != null) rearP.features.push({ key: 'cleanout', type: 'circle', cxMm: mm3(rearP.wCm / 2), cyMm: mm3(rear.hatchYCm), rMm: mm3(SHIELD_HATCH_R_CM) });
@@ -756,182 +755,33 @@ export function buildDXF(cfg, lang = 'uk') {
   return buildDXFExport(cfg).text;
 }
 
-// Технічне креслення у SVG: front/side/top. Підлога — внизу (Y інвертований коректно).
+// Технічне креслення у SVG, розміри в мм: види з js/drawing.js, праворуч шви, посадки й технічні вимоги, унизу штамп і футер безпеки.
 export function buildDrawingSVG(cfg, lang = 'uk') {
-  const { widthCm: W, depthCm: D, heightCm: H, legHeightCm: L } = cfg.dimensions;
   const steelMm = cfg.materials.steelThicknessMm;
   const steelCm = steelMm / 10;
   const brickT = Math.min(cfg.materials.firebrickThicknessCm, 12);
-  const scale = 3; // px per cm
-  const margin = 70;
-  const px = (v) => round(v * scale, 1);
-  const u = lang === 'en' ? 'cm' : 'см';
-  const lbBody = lang === 'en' ? 'Body H' : 'H корпусу';
-  const lbLegs = lang === 'en' ? 'Legs' : 'Ніжки';
-  const lbTotal = lang === 'en' ? 'Overall H' : 'H загальна';
-  const lbDoor = lang === 'en' ? 'door' : 'дверцята';
-  const lbBaffle = lang === 'en' ? 'baffle Y' : 'бафль Y';
-  const lbRear = lang === 'en' ? 'rear outlet Ø' : 'задній вихід Ø';
-  const lbConn = lang === 'en' ? 'connector' : 'патрубок';
-  const lbOutletY = lang === 'en' ? 'outlet Y' : 'Y виходу';
-  const lbBack = lang === 'en' ? 'back' : 'зад';
-  const lbFront = lang === 'en' ? 'front' : 'перед';
-  const lbTee = lang === 'en' ? 'tee' : 'трійник';
-  // ВЛАСНІ імена для нових величин: L і D у цій функції вже означають ніжки
-  // і глибину корпусу, тож «довжина патрубка» й «діаметр труби» — окремо.
-  const lbIntake = lang === 'en' ? 'bottom intake' : 'нижній вхід';
-  // Рама з труби: у боковому виді бафль похилий (стояк, бокова й передня труба, половинки, стрілка повітря вниз),
-  // у виді спереду - два його краї; труба й ніжки стоять там само, де в 3D.
-  const FL = isFrameBaffle(cfg) ? baffleFrameLayout(cfg) : null;
-  const flueFromRear = flueAxisZ(cfg) + D / 2;
-  const isRearView = cfg.chimney?.outlet === 'rear';
-  const rl = rearOutletLayout(cfg);
-  // Виробничий шар (блок G): план швів/посадок — джерело виносок ISO 2553,
-  // таблиці посадок і технічних вимог на кресленні.
+  const margin = 40;
+  const FL = isFrameBaffle(cfg);
+  // Виробничий шар (блок G): план швів і посадок - джерело таблиць на кресленні.
   const weldPlan = buildWeldPlan(cfg);
   const fitPlan = buildFitPlan(cfg);
   const tx = PROD_TXT[lang] || PROD_TXT.uk;
   const bomForMass = buildBOM(cfg, null, lang);
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  // Нижній канал secondary малюємо на всіх видах: інакше креслення й BOM
-  // розійшлися б на цілий вузол під днищем (і монтажник приварив би ніжки
-  // там, де має проходити канал).
-  const bi = bottomIntakeGeometry(cfg);
-  const connLenCm = isRearView ? rl.connectorCm : 0;
-  const flueDiaCm = cfg.chimney.diameterCm;
-  const outletYCm = rl.yCm;
-  const dimLine = (x1, y1, x2, y2, label, side = 'top') => {
-    const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2;
-    const tx = side === 'top' ? midX : midX - 6;
-    const ty = side === 'top' ? midY - 8 : midY + 4;
-    // Плашка під підпис має підлаштовуватись під довжину тексту, інакше довші
-    // підписи ("H корпусу 95 см", "H загальна 110 см") вилазять за рамку 64px
-    // і перекриваються з сусідніми.
-    const boxW = Math.max(64, label.length * 6.3 + 14);
-    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#333" stroke-width="1" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-      <rect x="${tx - boxW / 2}" y="${ty - 10}" width="${boxW}" height="16" rx="3" fill="#fff" stroke="#4f8cff"/><text x="${tx}" y="${ty + 2}" text-anchor="middle" font-size="10" fill="#172033">${label}</text>`;
-  };
-
-  // ---- FRONT VIEW ----
-  const fw = px(W), fh = px(H + L);
-  const fx0 = margin, fy0 = margin;
-  const floorY = fy0 + fh;                      // низ = підлога
-  const sy = (cm) => floorY - px(cm);           // см від підлоги → екран Y
-  const doorW = Math.min(cfg.door.widthCm, W - steelCm * 4);
-  const doorH = Math.min(cfg.door.heightCm, H - steelCm * 4);
-  const doorCenterCm = L + doorCenterY(cfg, steelCm);
-  const dx0 = fx0 + (fw - px(doorW)) / 2;
-  const dyTop = sy(doorCenterCm + doorH / 2);
-  const baffleY = Math.max(steelCm * 4, Math.min(H - steelCm * 2, cfg.baffle.heightCm));
-  const front = `
-    <rect x="${fx0}" y="${fy0}" width="${fw}" height="${fh}" fill="#f8f9fb" stroke="#172033" stroke-width="1.5"/>
-    ${L > 0 ? `<line x1="${fx0}" y1="${sy(L)}" x2="${fx0 + fw}" y2="${sy(L)}" stroke="#172033" stroke-width="1" stroke-dasharray="3 3"/>` : ''}
-    <rect x="${dx0}" y="${dyTop}" width="${px(doorW)}" height="${px(doorH)}" fill="#eef3fa" stroke="#4f8cff" stroke-width="1" stroke-dasharray="4 2"/>
-    <text x="${dx0 + px(doorW) / 2}" y="${dyTop + px(doorH) / 2}" text-anchor="middle" font-size="10" fill="#4f8cff">${lbDoor}</text>
-    <line x1="${fx0}" y1="${sy(L + baffleY)}" x2="${fx0 + fw}" y2="${sy(L + baffleY)}" stroke="#c56a2d" stroke-width="1.5" stroke-dasharray="6 3"/>
-    ${FL ? `<line x1="${fx0}" y1="${sy(L + FL.yFrontLow)}" x2="${fx0 + fw}" y2="${sy(L + FL.yFrontLow)}" stroke="#c56a2d" stroke-width="1" stroke-dasharray="2 3"/>
-    <text x="${fx0 + fw - 8}" y="${sy(L + FL.yFrontLow) - 4}" text-anchor="end" font-size="9" fill="#c56a2d">${round(FL.yFrontLow, 1)} ${u}, ${lbFront}</text>` : ''}
-    <text x="${fx0 + fw - 8}" y="${sy(L + baffleY) - 4}" text-anchor="end" font-size="9" fill="#c56a2d">${lbBaffle}=${cfg.baffle.heightCm} ${u}${FL ? `, ${lbBack}` : ''}</text>
-    ${isRearView ? `<circle cx="${fx0 + fw / 2}" cy="${sy(L + outletYCm)}" r="${px(flueDiaCm / 2)}" fill="none" stroke="#4f8cff" stroke-width="1" stroke-dasharray="4 2"/>
-    <text x="${fx0 + fw / 2}" y="${sy(L + outletYCm) - px(flueDiaCm / 2) - 4}" text-anchor="middle" font-size="9" fill="#4f8cff">${lbRear}${flueDiaCm} ${u}</text>` : ''}
-    ${bi.buildable ? `<rect x="${fx0 + fw / 2 - px(bi.ductW / 2)}" y="${sy(L)}" width="${px(bi.ductW)}" height="${px(bi.ductH)}" fill="#eafaf0" stroke="#22c55e" stroke-width="1"/>
-    <rect x="${fx0 + fw / 2 - px(bi.slotW / 2)}" y="${sy(L - (bi.ductH - bi.slotH) / 2)}" width="${px(bi.slotW)}" height="${px(bi.slotH)}" fill="#fff" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 2"/>
-    <text x="${fx0 + fw / 2 + px(bi.ductW / 2) + 4}" y="${sy(L - bi.ductH / 2) + 3}" font-size="9" fill="#22c55e">${lbIntake} ${bi.slotW}×${bi.slotH} ${u}</text>` : ''}
-    ${dimLine(fx0, floorY + 20, fx0 + fw, floorY + 20, `W ${W} ${u} ±${tolFor(ISO13920_B, W * 10)}`, 'top')}
-    ${dimLine(fx0 + fw + 20, sy(L), fx0 + fw + 20, sy(L + H), `${lbBody} ${H} ${u} ±${tolFor(ISO13920_B, H * 10)}`, 'side')}
-    ${L > 0 ? dimLine(fx0 + fw + 48, sy(0), fx0 + fw + 48, sy(L + H), `${lbTotal} ${H + L} ${u} ±${tolFor(ISO13920_B, (H + L) * 10)}`, 'side') : ''}
-    ${L > 0 ? dimLine(fx0 - 22, sy(0), fx0 - 22, sy(L), `${lbLegs} ${L} ${u} ±${tolFor(ISO13920_B, L * 10)}`, 'side') : ''}
-  `;
-  // ---- SIDE VIEW ---- (лівий край = ЗАД печі, як і верхній край виду зверху)
-  // Задній патрубок малюється ліворуч від виду, тож зсуваємо вид і на ту саму
-  // величину збільшуємо totalW — інакше патрубок до 150 см (450 px) наїхав би
-  // на фронтальний вид, а бічний вид обрізався б по краю полотна.
-  const sideShift = isRearView ? px(connLenCm + flueDiaCm) : 0;
-  const sx0 = margin + fw + 150 + sideShift;
-  const sw = px(D);
-  const connX0 = sx0 - px(connLenCm);
-  const outletCy = sy(L + outletYCm);
-  const rearSide = isRearView ? `
-    <rect x="${connX0}" y="${outletCy - px(flueDiaCm / 2)}" width="${px(connLenCm)}" height="${px(flueDiaCm)}" fill="#eef3fa" stroke="#4f8cff" stroke-width="1"/>
-    <rect x="${connX0 - px(flueDiaCm / 2)}" y="${outletCy - px(rl.teeH / 2)}" width="${px(flueDiaCm)}" height="${px(rl.teeH)}" fill="#eef3fa" stroke="#4f8cff" stroke-width="1"/>
-    <text x="${connX0}" y="${outletCy + px(rl.teeH / 2) + 11}" text-anchor="middle" font-size="9" fill="#4f8cff">${lbTee}</text>
-    <line x1="${connX0}" y1="${outletCy - px(rl.teeH / 2)}" x2="${connX0}" y2="${fy0 - 14}" stroke="#4f8cff" stroke-width="1" stroke-dasharray="5 3"/>
-    ${dimLine(connX0, outletCy - px(flueDiaCm / 2) - 16, sx0, outletCy - px(flueDiaCm / 2) - 16, `${lbConn} ${connLenCm} ${u}`, 'top')}
-    ${dimLine(sx0 + sw + 20, sy(L), sx0 + sw + 20, outletCy, `${lbOutletY} ${round(outletYCm, 1)} ${u}`, 'side')}
-  ` : '';
-  // Переріз рами збоку: точка розкладки (z від центра печі, y від низу корпусу) -> екран.
-  const sPt = (p) => `${round(sx0 + (p.z + D / 2) * scale, 1)},${sy(L + p.y)}`;
-  const sQuad = (s0, s1, n0, n1) => [[s0, n0], [s1, n0], [s1, n1], [s0, n1]].map(([s, n]) => sPt(FL.at(s, n))).join(' ');
-  const sideBaffle = FL ? `
-    <polygon points="${sQuad(0, FL.SF, 0, FL.T)}" fill="#fff" stroke="#c56a2d" stroke-width="1.2"/>
-    <rect x="${round(sx0 + (FL.riserZ - FL.T / 2 + D / 2) * scale, 1)}" y="${sy(L + FL.y0)}" width="${px(FL.T)}" height="${px(FL.y0 - steelCm)}" fill="#fff" stroke="#c56a2d" stroke-width="1.2"/>
-    <polygon points="${sQuad(FL.sIn, FL.SF, 0, FL.T)}" fill="#eafaf0" stroke="#22c55e" stroke-width="1.2"/>
-    <polygon points="${sQuad(FL.tray.s - FL.tray.len / 2, FL.tray.s + FL.tray.len / 2, FL.ledge.t, FL.topN)}" fill="#f5e3d0" stroke="#c56a2d" stroke-width="0.8"/>
-    <line x1="${round(sx0 + (FL.holes.z + D / 2) * scale, 1)}" y1="${sy(L + FL.holes.y)}" x2="${round(sx0 + (FL.holes.z + D / 2) * scale, 1)}" y2="${sy(L + FL.holes.y - 7)}" stroke="#22c55e" stroke-width="1.2" marker-end="url(#arrow)"/>
-    <text x="${sx0 + px(FL.riserZ + FL.T / 2 + D / 2) + 6}" y="${sy(L + FL.y0 - 7)}" font-size="9" fill="#c56a2d">${lbBaffle}=${cfg.baffle.heightCm} ${u}, ${round(FL.slopeDeg, 1)}°</text>
-    <text x="${sx0 + sw - 3}" y="${sy(L + FL.holes.y - 7) + 12}" text-anchor="end" font-size="9" fill="#22c55e">${FL.holes.count}×Ø${round(FL.holes.diaCm * 10, 1)} ${lang === 'en' ? 'mm' : 'мм'}</text>`
-    : `<rect x="${sx0}" y="${sy(L + baffleY)}" width="${sw}" height="${px(brickT)}" fill="#f5e3d0" stroke="#c56a2d"/>`;
-  const ductFrom = FL ? bi.rearEdgeCm : 0; // рама: труба під днищем починається під стояками, а не від задньої кромки
-  const side = `
-    <rect x="${sx0}" y="${fy0}" width="${sw}" height="${fh}" fill="#f8f9fb" stroke="#172033" stroke-width="1.5"/>
-    ${L > 0 ? `<line x1="${sx0}" y1="${sy(L)}" x2="${sx0 + sw}" y2="${sy(L)}" stroke="#172033" stroke-width="1" stroke-dasharray="3 3"/>` : ''}
-    ${sideBaffle}
-    ${isRearView ? '' : `<circle cx="${sx0 + px(flueFromRear)}" cy="${sy(L + H)}" r="${px(flueDiaCm / 2)}" fill="none" stroke="#172033" stroke-width="1"/>`}
-    <text x="${sx0 + 3}" y="${fy0 - 5}" font-size="9" fill="#666">${lbBack}</text>
-    <text x="${sx0 + sw - 3}" y="${fy0 - 5}" text-anchor="end" font-size="9" fill="#666">${lbFront}</text>
-    ${bi.buildable ? `<rect x="${sx0 + px(ductFrom)}" y="${sy(L)}" width="${FL ? px(D - ductFrom) : sw}" height="${px(bi.ductH)}" fill="#eafaf0" stroke="#22c55e" stroke-width="1"/>
-    <text x="${sx0 + sw - 3}" y="${sy(L - bi.ductH) - 3}" text-anchor="end" font-size="9" fill="#22c55e">${lbIntake} ${bi.ductW}×${bi.ductH} ${u}</text>` : ''}
-    ${rearSide}
-    ${dimLine(sx0, floorY + 20, sx0 + sw, floorY + 20, `D ${D} ${u} ±${tolFor(ISO13920_B, D * 10)}`, 'top')}
-  `;
-  // ---- TOP VIEW ---- (перед унизу, зад/димохід — вище)
-  // Той самий зсув по вертикалі: патрубок заднього виходу виходить ЗА задній
-  // край кришки, тож вид зверху опускаємо (totalH рахується від ty0).
-  const ty0 = fy0 + fh + 80 + (isRearView ? px(connLenCm + flueDiaCm) : 0);
-  // Вид зверху — єдине місце, де видно головне обмеження компонування:
-  // канал мусить пройти МІЖ ніжками, а отвори в днищі — повз їхній слід.
-  const tX = (x) => fx0 + fw / 2 + px(x);
-  const tZ = (z) => ty0 + px(D / 2 + z);
-  const legPlan = FL ? legFootprints(cfg).map((f) => `<rect x="${tX(f.x0)}" y="${tZ(f.z0)}" width="${px(f.x1 - f.x0)}" height="${px(f.z1 - f.z0)}" fill="#dfe3ea" stroke="#172033" stroke-width="1"/>`).join('') : L > 0 ? [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sx, sz]) =>
-    `<rect x="${tX(sx * (W / 2 - 6) - 2.5)}" y="${tZ(sz * (D / 2 - 6) - 2.5)}" width="${px(5)}" height="${px(5)}" fill="#dfe3ea" stroke="#172033" stroke-width="1"/>`).join('') : '';
-  const topIntake = `${legPlan}${bi.buildable ? `
-    <rect x="${tX(-bi.ductW / 2)}" y="${tZ(-D / 2 + ductFrom + bi.ductD)}" width="${px(bi.ductW)}" height="${px(bi.ductLenCm)}" fill="none" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 3"/>
-    <rect x="${tX(-bi.armSpanCm / 2)}" y="${tZ(-D / 2 + ductFrom)}" width="${px(bi.armSpanCm)}" height="${px(bi.ductD)}" fill="none" stroke="#22c55e" stroke-width="1" stroke-dasharray="5 3"/>
-    ${[-bi.riserX, bi.riserX].map((hx) => `<rect x="${tX(hx - bi.holeW / 2)}" y="${tZ(bi.holeZ - bi.holeDepth / 2)}" width="${px(bi.holeW)}" height="${px(bi.holeDepth)}" fill="#22c55e" stroke="#22c55e" stroke-width="1"/>`).join('')}
-    <text x="${tX(0)}" y="${tZ(D / 2) - 6}" text-anchor="middle" font-size="9" fill="#22c55e">${lbIntake}</text>` : ''}`;
-  const top = `
-    <rect x="${fx0}" y="${ty0}" width="${fw}" height="${sw}" fill="#f8f9fb" stroke="#172033" stroke-width="1.5"/>
-    ${isRearView ? `<rect x="${fx0 + fw / 2 - px(flueDiaCm / 2)}" y="${ty0 - px(connLenCm)}" width="${px(flueDiaCm)}" height="${px(connLenCm)}" fill="#eef3fa" stroke="#4f8cff" stroke-width="1"/>
-    <circle cx="${fx0 + fw / 2}" cy="${ty0 - px(connLenCm)}" r="${px(flueDiaCm / 2)}" fill="#fff" stroke="#4f8cff" stroke-width="1"/>
-    <text x="${fx0 + fw / 2 + px(flueDiaCm / 2) + 4}" y="${ty0 - px(connLenCm) / 2}" font-size="9" fill="#4f8cff">${lbConn} ${connLenCm} ${u}</text>`
-    : `<circle cx="${fx0 + fw / 2}" cy="${ty0 + px(flueFromRear)}" r="${px(flueDiaCm / 2)}" fill="#eef3fa" stroke="#4f8cff" stroke-width="1"/>
-    <text x="${fx0 + fw / 2}" y="${ty0 + px(flueFromRear) - px(flueDiaCm / 2) - 5}" text-anchor="middle" font-size="9" fill="#4f8cff">Ø${flueDiaCm} ${u}</text>`}
-    ${topIntake}
-    ${dimLine(fx0, ty0 + sw + 20, fx0 + fw, ty0 + sw + 20, `W ${W} ${u}`, 'top')}
-  `;
-
-  // ---- ВИНОСКИ ЗВАРНИХ ШВІВ (ISO 2553) — компактний гліф на виді ----
-  // Колонка виносок ліворуч від фронтального виду: кожен W# зʼявляється тут
-  // (виноска) і ще раз у повній таблиці швів праворуч (тест: data-weld
-  // кожної групи трапляється щонайменше двічі).
-  const calloutX = fx0 - 18;
-  const calloutY0 = fy0 + 14, calloutStep = Math.min(16, 12 * 16 / weldPlan.rows.length); // понад 12 груп (рама з труби) - щільніше, щоб не лягли на розмір ніжок
-  const callouts = weldPlan.rows.map((r, i) => {
-    const ky = calloutY0 + i * calloutStep;
-    return weldSymbolSVG(calloutX + 20, ky, calloutX, ky, { ...r, tail: r.id }, { refLen: 20, compact: true });
-  }).join('');
+  const views = buildDrawingViews(cfg, lang, bomGeometry(cfg), { x0: margin, y0: 84 });
 
   // ---- ПАНЕЛЬ ПРАВОРУЧ: таблиця швів + посадки + технічні вимоги ----
-  const panelX = sx0 + sw + 100;
-  const panelW = 500;
-  let py = fy0;
+  const panelX = views.right + 40;
+  const panelW = 580;
+  let py = 84;
   const weldRowsSvg = weldPlan.rows.map((r) => {
     const y = py; py += 24;
-    const full = weldSymbolSVG(panelX + 96, y, panelX + 8, y, { ...r, tail: r.process }, { refLen: 88, compact: false });
+    // Номер шва (як у BOM), поруч повне позначення ISO 2553.
+    const full = weldSymbolSVG(panelX + 66, y, panelX + 46, y, { ...r, tail: r.id }, { refLen: 20, compact: true }) + weldSymbolSVG(panelX + 240, y, panelX + 190, y, { ...r, tail: r.process }, { refLen: 88, compact: false });
     const nm = tx.weld[r.key] || r.key;
-    return `${full}<text x="${panelX + 200}" y="${y + 3}" font-size="10" fill="#172033">${nm}</text><text x="${panelX + panelW}" y="${y + 3}" text-anchor="end" font-size="10" fill="#555">${round(r.lengthCm / 100, 2)} ${tx.unitM}</text>`;
+    return `${full}<text x="${panelX + 252}" y="${y + 3}" font-size="10" fill="#172033">${nm}</text><text x="${panelX + panelW}" y="${y + 3}" text-anchor="end" font-size="10" fill="#555">${round(r.lengthCm / 100, 2)} ${tx.unitM}</text>`;
   }).join('');
-  const weldsTop = fy0 - 18;
+  const weldsTop = 66;
   py += 6;
   const totalRowY = py; py += 22;
   const fitsTop = py;
@@ -959,17 +809,17 @@ export function buildDrawingSVG(cfg, lang = 'uk') {
 
   // ---- ШТАМП (title block) — на всю ширину, з дисклеймером стаціонарної моделі ----
   const massKg = bomForMass.totals.totalMassKg;
-  const tbY = Math.max(panelBottom, ty0 + sw + 20) + 30;
-  const totalW = Math.max(margin * 2 + fw + 150 + sw + sideShift + (isRearView ? 30 : 0), panelX + panelW + margin);
+  const tbY = Math.max(panelBottom, views.bottom) + 30;
+  const totalW = round(panelX + panelW + margin, 1);
   const titleBlock = `
     <line x1="${margin}" y1="${tbY}" x2="${totalW - margin}" y2="${tbY}" stroke="#172033" stroke-width="1"/>
     <text x="${margin}" y="${tbY + 16}" font-size="11" font-weight="bold" fill="#172033">${tx.tb.title}</text>
-    <text x="${margin}" y="${tbY + 32}" font-size="9" fill="#555">${tx.tb.steel} ${steelMm} mm · ${tx.tb.mass} ${massKg} kg · ${tx.tb.scale} · ${tx.tb.date} ${new Date().toLocaleDateString()}</text>
+    <text x="${margin}" y="${tbY + 32}" font-size="9" fill="#555">${tx.tb.steel} ${steelMm} ${tx.tolUnit} · ${tx.tb.mass} ${massKg} ${tx.tb.kg} · ${tx.tb.scale} · ${tx.tb.date} ${new Date().toLocaleDateString()}</text>
     <text x="${margin}" y="${tbY + 48}" font-size="9.5" font-style="italic" fill="#8a4b00">${esc((STR[lang] || STR.uk).transitionDisclaimerShort)}</text>
   `;
   // ---- ФУТЕР БЕЗПЕКИ (js/safety.js): короткий рядок «оцінка, не сертифікація» мовою lang під штампом ----
   // <text> у SVG не переноситься сам, тож рядок розбито наперед за СТАЛОЮ кількістю символів (не за totalW): число
-  // рядків не залежить від конфігу, і полотно росте лише від самого креслення (рівно 3 px/см патрубка). Футер стоїть
+  // рядків не залежить від конфігу, і полотно росте лише від самого креслення. Футер стоїть
   // НИЖЧЕ штампа й розширює viewBox донизу, тому не накладається на креслення; кожен рядок екранований (esc).
   const safetyLines = safetyShortLines(lang);
   const safetyY0 = tbY + 76;
@@ -979,23 +829,17 @@ export function buildDrawingSVG(cfg, lang = 'uk') {
       ${safetyLines.map((ln, i) => `<text x="${margin}" y="${safetyY0 + i * 13}" font-size="9.5" font-weight="bold" fill="#8a4b00">${esc(ln)}</text>`).join('\n      ')}
     </g>
   `;
-  const totalH = safetyY0 + (safetyLines.length - 1) * 13 + 14;
+  const totalH = round(safetyY0 + (safetyLines.length - 1) * 13 + 14, 1);
 
-  const title = lang === 'en' ? 'Woodstove 2 — technical drawing (cm)' : 'Woodstove 2 — технічне креслення (см)';
+  const title = lang === 'en' ? 'Woodstove 2 — technical drawing, sizes in mm' : 'Woodstove 2 — технічне креслення, розміри в мм';
   const sub = lang === 'en'
-    ? `steel ${steelMm} mm · firebrick ${brickT} cm · ${new Date().toLocaleDateString()}`
-    : `сталь ${steelMm} мм · шамот ${brickT} см · ${new Date().toLocaleDateString()}`;
+    ? `steel ${steelMm} mm · firebrick ${round(brickT * 10, 0)} mm · ${new Date().toLocaleDateString()}`
+    : `сталь ${steelMm} мм · шамот ${round(brickT * 10, 0)} мм · ${new Date().toLocaleDateString()}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" font-family="Arial">
-    <defs>
-      <marker id="arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
-        <path d="M0,0 L8,4 L0,8 Z" fill="#333"/>
-      </marker>
-    </defs>
     <rect width="${totalW}" height="${totalH}" fill="#fff"/>
     <text x="${margin}" y="${30}" font-size="14" font-weight="bold" fill="#172033">${title}</text>
     <text x="${margin}" y="${48}" font-size="10" fill="#666">${sub}</text>
-    ${front}${side}${top}
-    ${callouts}
+    <g id="views" data-scale="${views.scale}">${views.svg}</g>
     <text x="${panelX}" y="${weldsTop}" font-size="11" font-weight="bold" fill="#172033">${tx.weldsTitle}</text>
     ${weldRowsSvg}
     <text x="${panelX}" y="${totalRowY}" font-size="10" font-weight="bold" fill="#172033">${tx.total}: ${weldPlan.totalM} ${tx.unitM}</text>
