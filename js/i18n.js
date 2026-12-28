@@ -450,6 +450,12 @@ export const DRAW_TXT = {
   },
 };
 
+// Слова в іменах файлів (js/filenames.js). DXF, GLTF і STL завжди звуться латиницею, тож слова cut і model є лише в en.
+export const FILE_TXT = {
+  uk: { own: 'піч', changed: 'зі-змінами', drawing: 'креслення', parts: 'деталі', shot: 'знімок', project: 'проєкт', log: 'журнал-тестів', report: 'звіт' },
+  en: { own: 'stove', changed: 'modified', drawing: 'drawing', parts: 'parts', cut: 'cut', model: 'model', shot: 'screenshot', project: 'project', log: 'test-log', report: 'report' },
+};
+
 // Попередження правдоподібності Test Burn (чисті тексти; параметри - values з checkTestBurnPlausibility).
 export const TB_TXT = {
   uk: {

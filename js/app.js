@@ -7,6 +7,7 @@ import { bootState } from './persist.js';
 import { parseConfigText, applyImported, LIMITS } from './sanitize.js';
 import { buildStove, disposeGroup } from './stove-builder.js';
 import { exportGLTF, exportSTL } from './exporters.js';
+import { fileName } from './filenames.js';
 import { buildBOM, bomToCsv, buildDrawingSVG, buildDXF } from './bom.js';
 import { buildSpec } from './spec.js';
 import { calibrateFromLog, isCalibrationCurrent, evaluateCalibration, detectJournalDesync, refreshLogPredictions, emptyCalibration, mergeCalibration, configSnapshot } from './calibration.js';
@@ -682,7 +683,7 @@ function exportTestLogCsv(fullLog = null) {
   const rows = log.map((e) => [csvDate(e.ts), e.mode, e.species, e.moisturePct, e.loadKg, e.burnHours, e.usefulHeatKwh, e.predictedKw, e.predictedEffPct, e.measuredKw, e.measuredEffPct, e.deviationPct].map(csvField).join(','));
   const blob = new Blob([header + '\n' + rows.join('\n')], { type: 'text/csv' });
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = `woodstove-test-log-${Date.now()}.csv`; a.click();
+  a.href = URL.createObjectURL(blob); a.download = fileName(null, lang, 'log', 'csv'); a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 
@@ -736,17 +737,17 @@ function downloadBlob(blob, filename) {
 function exportBomCsv() {
   const bom = buildBOM(config, null, lang);
   const csv = bomToCsv(bom, lang);
-  downloadBlob(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), `woodstove-bom-${Date.now()}.csv`);
+  downloadBlob(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), fileName(config, lang, 'parts', 'csv'));
 }
 
 function exportDrawingSvg() {
   const svg = buildDrawingSVG(config, lang);
-  downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), `woodstove-drawing-${Date.now()}.svg`);
+  downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), fileName(config, lang, 'drawing', 'svg'));
 }
 
 function exportDxf() {
   const dxf = buildDXF(config, lang);
-  downloadBlob(new Blob([dxf], { type: 'application/dxf' }), `woodstove-cut-${Date.now()}.dxf`);
+  downloadBlob(new Blob([dxf], { type: 'application/dxf' }), fileName(config, lang, 'cut', 'dxf'));
 }
 
 function updateRoomRows() {
@@ -846,7 +847,7 @@ function downloadScreenshot() {
   try {
     const dataUrl = renderer.domElement.toDataURL('image/png');
     const link = document.createElement('a');
-    link.download = `woodstove-${Date.now()}.png`;
+    link.download = fileName(config, lang, 'shot', 'png');
     link.href = dataUrl; link.click();
   } catch(e) { console.error('Screenshot failed:', e); }
 }
@@ -885,7 +886,7 @@ function printReport() {
     // Статичний <script> і <style> - константи з коду (raw); усе динамічне екранується в html``.
     const img = dataUrl ? html`<img id="repImg" src="${dataUrl}">` : '';
     const printJs = dataUrl ? raw(`<script>document.getElementById('repImg').onload=function(){window.print()}<\/script>`) : raw('<script>window.print()<\/script>');
-    writeHtml(report.document, html`<!doctype html><html lang="${lang}"><head><title>${t('title')}</title><style>body{font:14px Arial;color:#172033;padding:24px}h1{font-size:22px}img{max-width:100%;max-height:340px;background:#101318;border-radius:10px}table{border-collapse:collapse;margin-top:14px}td{border-bottom:1px solid #ddd;padding:7px 14px 7px 0}.safety-print h2{font-size:18px;margin:0 0 10px}.safety-print p,.safety-print ol{font-size:13px;line-height:1.45;max-width:760px}.safety-print p{margin:0 0 12px}.safety-print ol{padding-left:22px}.safety-print li{margin:0 0 8px;break-inside:avoid;page-break-inside:avoid}</style></head><body><h1>🔥 Woodstove 2</h1><p>${new Date().toLocaleString()}</p>${safetyShortPrintHtml(lang)}${img}${printVerdictBlock()}<table>${rows}</table><p style="font-size:11px;color:#555;font-style:italic;margin:6px 0 0">${t('calcNote')}</p><p style="font-size:12px;color:#8a4b00;max-width:760px">${t('transitionDisclaimer')}</p><p style="font-size:12px;color:#555">${t('bomProdNote')}</p>${safetyPrintHtml(lang)}${printJs}</body></html>`);
+    writeHtml(report.document, html`<!doctype html><html lang="${lang}"><head><title>${fileName(config, lang, 'report')}</title><style>body{font:14px Arial;color:#172033;padding:24px}h1{font-size:22px}img{max-width:100%;max-height:340px;background:#101318;border-radius:10px}table{border-collapse:collapse;margin-top:14px}td{border-bottom:1px solid #ddd;padding:7px 14px 7px 0}.safety-print h2{font-size:18px;margin:0 0 10px}.safety-print p,.safety-print ol{font-size:13px;line-height:1.45;max-width:760px}.safety-print p{margin:0 0 12px}.safety-print ol{padding-left:22px}.safety-print li{margin:0 0 8px;break-inside:avoid;page-break-inside:avoid}</style></head><body><h1>🔥 Woodstove 2</h1><p>${new Date().toLocaleString()}</p>${safetyShortPrintHtml(lang)}${img}${printVerdictBlock()}<table>${rows}</table><p style="font-size:11px;color:#555;font-style:italic;margin:6px 0 0">${t('calcNote')}</p><p style="font-size:12px;color:#8a4b00;max-width:760px">${t('transitionDisclaimer')}</p><p style="font-size:12px;color:#555">${t('bomProdNote')}</p>${safetyPrintHtml(lang)}${printJs}</body></html>`);
     report.document.close();
   } catch(e) { console.error('Print report failed:', e); alert(lang === 'en' ? 'Print failed' : 'Друк не вдався'); }
 }
@@ -1252,7 +1253,7 @@ function bindUI() {
     const { calibration: _cal, ...exportable } = config;
     const blob = new Blob([JSON.stringify(exportable, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = `woodstove-${Date.now()}.json`; a.click();
+    a.download = fileName(config, lang, 'project', 'json'); a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1500);
   });
   document.getElementById('loadJson').addEventListener('click', () => document.getElementById('fileJson').click());
@@ -1321,8 +1322,8 @@ function bindUI() {
     lang = lang === 'en' ? 'uk' : 'en'; setLang(lang); applyI18n(); toaster.retranslate();
     if (config.viewMode !== '3d') renderOverlaySVG();
   });
-  document.getElementById('exportGltf').addEventListener('click', () => { if (stove) exportGLTF(buildExportModel()).catch(exportFailed); });
-  document.getElementById('exportStl').addEventListener('click', () => { if (stove) exportSTL(buildExportModel()).catch(exportFailed); });
+  document.getElementById('exportGltf').addEventListener('click', () => { if (stove) exportGLTF(buildExportModel(), fileName(config, lang, 'model', 'gltf')).catch(exportFailed); });
+  document.getElementById('exportStl').addEventListener('click', () => { if (stove) exportSTL(buildExportModel(), fileName(config, lang, 'model', 'stl')).catch(exportFailed); });
   document.getElementById('exportBom').addEventListener('click', exportBomCsv);
   document.getElementById('exportDrawing').addEventListener('click', exportDrawingSvg);
   document.getElementById('exportDxf').addEventListener('click', exportDxf);

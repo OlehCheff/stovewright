@@ -2754,7 +2754,7 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
     // друк: статичний скрипт звіту (з знімком і без)
     /^const printJs = dataUrl \? raw\(`<script>document\.getElementById\('repImg'\)[^`]*`\) : raw\('<script>window\.print\(\)<\\\/script>'\);$/,
   ];
-  const jsFiles = ['app.js', 'autodesign.js', 'bom.js', 'bom-frame.js', 'frame-geometry.js', 'stove-frame.js', 'drawing.js', 'calibration.js', 'config.js', 'cutlayout.js', 'exporters.js', 'spec.js', 'journal.js', 'persist.js', 'physics-model.js', 'production.js', 'room.js', 'safety.js', 'temperatures.js', 'test-burn.js', 'sanitize.js', 'stove-builder.js', 'toast.js', 'i18n.js', 'thresholds.js'];
+  const jsFiles = ['app.js', 'autodesign.js', 'bom.js', 'bom-frame.js', 'frame-geometry.js', 'stove-frame.js', 'drawing.js', 'calibration.js', 'config.js', 'cutlayout.js', 'exporters.js', 'filenames.js', 'spec.js', 'journal.js', 'persist.js', 'physics-model.js', 'production.js', 'room.js', 'safety.js', 'temperatures.js', 'test-burn.js', 'sanitize.js', 'stove-builder.js', 'toast.js', 'i18n.js', 'thresholds.js'];
   for (const f of jsFiles) {
     const bad = findUnsafeSinks(readJs(f), { allowRaw: f === 'app.js' ? RAW_ALLOW : [] });
     ok(bad.length === 0, `js/${f}: no unescaped HTML sinks`, bad.join('; '));
@@ -6007,6 +6007,86 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   // Третинна труба: довжина в BOM і в 3D з однієї функції (раніше 3D зупинялося на 110 см). Стільник: розмір у BOM той самий, що в 3D і на кресленні.
   const wide = mk('ws6', (c) => { c.dimensions.widthCm = 140; c.combustion.tertiary.enabled = c.combustion.catalyst.enabled = true; }), row = (n) => buildBOM(wide, null, 'uk').parts.find((q) => q.name === n), tube = row('Третинна труба (tertiary)'), comb = row('Каталітичний стільник'), M3 = meshesOf(wide), size = (n, i) => { const v = M3.find((m) => m.own === n).pts.map((q) => q[i]); return Math.max(...v) - Math.min(...v); };
   ok(Math.abs(size('tertiaryTube', 0) - Math.max(tube.wCm, tube.hCm)) < 0.06 && Math.abs(size('catalystDisc', 0) - comb.wCm) < 0.06 && Math.abs(size('catalystDisc', 1) - comb.tCm) < 0.06, 'Третинна труба й стільник: у BOM і в 3D однакові розміри', JSON.stringify([size('tertiaryTube', 0), tube.wCm, tube.hCm, comb.wCm, comb.tCm]));
+}
+
+// Назви файлів (js/filenames.js): модель, вид документа, дата. Готову модель файл називає лише тоді, коли це справді вона.
+{
+  const { fileName, modelOf } = await import('../js/filenames.js'), { html, raw } = await import('../js/html.js'), { readdirSync } = await import('node:fs');
+  const jsDir = new URL('../js/', import.meta.url), read = (f) => readFileSync(new URL(f, jsDir), 'utf8').replace(/\r\n/g, '\n'), app = read('app.js');
+  const night = { getFullYear: () => 2026, getMonth: () => 0, getDate: () => 5, toISOString: () => '2026-01-04T22:30:00.000Z' }; // 00:30 у Києві, а за UTC ще вчора
+  const design = (c) => designInternals(normalizeConfig(c)), first = design(clone(defaultConfig)), none = () => {};
+  // Справжній код app.js: функції й обробники кнопок, вирізані за назвою.
+  const blocks = app.split(/\n(?=function | {2}document\.getElementById\()/), cut = (h) => blocks.find((b) => b.startsWith(h)), onClick = (id) => cut(`  document.getElementById('${id}').addEventListener('click', `);
+  const run = (env, code) => new Function(...Object.keys(env), code)(...Object.values(env));
+  const apply = (c, id) => run({ config: clone(c), document: { getElementById: () => ({ value: id, addEventListener: (e, f) => f() }) }, withUndo: (k, f) => f(), applyModelPreset, applyModePreset, designInternals, saveConfig: none, cache: new Map(), syncUI: none, rebuildStove: none, renderPhysics: none, applyViewMode: none }, `${onClick('applyPreset')}\nreturn config;`);
+  const stove = (c, lang = 'uk') => fileName(c, lang, 'project', 'json', night).replace(/-(проєкт|project)-2026-01-05\.json$/, ''), stoves = (list, lang) => list.map((c) => stove(c, lang)).join(' ');
+  const untouched = JSON.stringify([defaultConfig, MODEL_PRESETS]), ids = Object.keys(MODEL_PRESETS), ws3 = apply(first, 'ws3'), proto = apply(first, 'ws3p'), change = (c, f) => { const q = clone(c); f(q); return q; };
+
+  // Дев'ять кнопок на підміненій сторінці: що зберігає кожна й під яким ім'ям. Слова затверджує власник: змінені спершу показати йому.
+  const buttons = ['exportTestCsv', 'exportBom', 'exportDrawing', 'exportDxf', 'screenshot', 'printPdf', 'saveJson', 'exportGltf', 'exportStl'];
+  const code = [read('exporters.js').replace(/^export /gm, '').replace(/await import\([^)]*\)/g, 'THREE_ADDONS'), ...['exportTestLogCsv', 'downloadBlob', 'exportBomCsv', 'exportDrawingSvg', 'exportDxf', 'downloadScreenshot', 'printReport'].map((f) => cut(`function ${f}(`)), ...buttons.map(onClick)].join('\n');
+  const press = async (config, lang) => {
+    const saved = [], on = {}, keep = (name, what) => { saved.push([String(name), String(what)]); };
+    run({
+      config, lang, HAS_3D: true, stove: {}, fileName: (c, l, what, ext) => fileName(c, l, what, ext, night), buildBOM, bomToCsv, buildDrawingSVG, buildDXF, html, raw,
+      document: { createElement: () => ({ click() { keep(this.download, this.href); } }), getElementById: (id) => ({ addEventListener: (e, f) => { on[id] = f; } }) },
+      URL: { createObjectURL: (b) => b.text, revokeObjectURL: none }, Blob: class { constructor(parts) { this.text = parts.join(''); } }, setTimeout: none,
+      renderer: { domElement: { toDataURL: () => 'PNG' } }, getTestLog: () => [{}], csvDate: String, csvField: String,
+      buildExportModel: () => '3D', THREE_ADDONS: { GLTFExporter: class { parseAsync(m) { return Promise.resolve(`${m} gltf`); } }, STLExporter: class { parse(m) { return `${m} stl`; } } }, exportFailed: (e) => keep('збій', e),
+      window: { open: () => ({ document: { close: none } }) }, writeHtml: (d, h) => keep(String(h).match(/<title>(.*?)<\/title>/)[1], h),
+      getCompareMetrics: () => ({}), printVerdictBlock: () => '', safetyShortPrintHtml: () => '', safetyPrintHtml: () => '', t: (k) => k,
+    }, code);
+    for (const id of buttons) { on[id]({ target: {} }); await new Promise((r) => setTimeout(r)); }
+    return saved;
+  };
+  const want = {
+    uk: 'журнал-тестів-2026-01-05.csv WS-3-деталі-2026-01-05.csv WS-3-креслення-2026-01-05.svg WS-3-cut-2026-01-05.dxf WS-3-знімок-2026-01-05.png WS-3-звіт-2026-01-05 WS-3-проєкт-2026-01-05.json WS-3-model-2026-01-05.gltf WS-3-model-2026-01-05.stl',
+    en: 'test-log-2026-01-05.csv WS-3-parts-2026-01-05.csv WS-3-drawing-2026-01-05.svg WS-3-cut-2026-01-05.dxf WS-3-screenshot-2026-01-05.png WS-3-report-2026-01-05 WS-3-project-2026-01-05.json WS-3-model-2026-01-05.gltf WS-3-model-2026-01-05.stl',
+  };
+  for (const lang of ['uk', 'en']) {
+    const inside = [/^date,mode/, lang === 'en' ? /^\ufeffNo,Part,/ : /^\ufeff№,Деталь,/, /^<svg/, /^999\n/, /^PNG$/, /^<!doctype html>/, /^\{\n {2}"/, /^"3D gltf"$/, /^3D stl$/], saved = await press(ws3, lang), names = saved.map((x) => x[0]).join(' ');
+    ok(names === want[lang] && saved[2][1] === buildDrawingSVG(ws3, lang) && inside.every((re, i) => re.test(saved[i][1])), `Дев'ять кнопок (${lang}): кожен файл має модель, вид документа й місцеву дату; журнал тестів - без моделі`, names);
+    const more = [...await press(proto, lang), ...await press(design(change(ws3, (c) => { c.dimensions.widthCm = 60; })), lang)].map((x) => x[0]), odd = more.filter((n) => !/^[\p{L}\d.-]+$/u.test(n) || (/\.(dxf|gltf|stl)$/.test(n) || lang === 'en') && /[^\w.-]/.test(n));
+    ok(more.length === 18 && odd.length === 0, `Назви файлів (${lang}): лише букви, цифри, дефіс і крапка; DXF, GLTF і STL латиницею`, odd.join(' '));
+  }
+  // Новий експорт теж має брати ім'я з fileName: ні свого рядка в .download, ні в downloadBlob.
+  const stray = readdirSync(jsDir).flatMap((f) => [...read(f).matchAll(/\.download = ([^;]+);/g)].map((m) => `${f}: ${m[1]}`)).filter((s) => !/: (filename$|fileName\()/.test(s)).concat(app.split('\n').filter((l) => /\bdownloadBlob\(/.test(l) && !/^function downloadBlob\(|, fileName\((config|null), lang, '\w+', '\w+'\)\);$/.test(l)));
+  ok(stray.length === 0, 'Імена файлів дає лише js/filenames.js', stray.join('; '));
+  // Дату кнопки не передають: 00:30 за Києвом, коли за UTC ще вчора. І сама північ посеред роботи не робить піч «зміненою».
+  const RealDate = Date, tz = process.env.TZ; let today, ticks = 0;
+  try {
+    process.env.TZ = 'Europe/Kyiv';
+    globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [RealDate.UTC(2026, 0, 4, 22, 30)])); } toLocaleDateString() { return `день ${ticks++}`; } };
+    today = fileName(ws3, 'uk', 'drawing', 'svg');
+  } finally { globalThis.Date = RealDate; if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+  ok(today === 'WS-3-креслення-2026-01-05.svg', 'Дата в імені файлу - сьогоднішня місцева; зміна дати посеред роботи назви моделі не міняє', today);
+
+  // Модель у назві: кожна готова (і після нічного прототипу теж) зветься собою, а перша піч - це WS-6.
+  const series = 'WS-1 WS-2 WS-3 WS-4 WS-5 WS-6 WS-7 WS-8 WS-9 WS-10 ', inMode = (c, m) => designInternals(applyModePreset(clone(c), m));
+  ok(stoves(ids.map((id) => apply(first, id))) === `${series}WS-3-прототип` && stoves(ids.map((id) => apply(inMode(proto, 'overnight'), id)), 'en') === `${series}WS-3-prototype` && stove(first) === 'WS-6', 'Назви файлів: кожну готову модель названо правильно', stoves(ids.map((id) => apply(inMode(proto, 'overnight'), id))));
+  // Те, що піч не міняє: заслінки, відчинені дверцята, вигляд, кімната, дрова, дах, режим (доки бафль той самий); збереження в JSON, посилання й F5.
+  const sameStove = [
+    (c) => { c.primaryAir.openPct = 5; c.operation.secondaryAirPct = 95; c.airWash.intakePct = 5; c.airWash.gapCm = 2.4; }, (c) => { c.door.isOpen = c.explode.enabled = c.flow.visible = c.visibility.section = true; c.visibility.baffle = c.visibility.chimney = false; },
+    (c) => { c.viewMode = 'drawing-side'; c.colors.steel = '#112233'; c.camera.fov = 80; }, (c) => { c.room.volumeM3 = 300; c.testBurn.woodMoisturePct = 30; c.chimney.totalHeightM = 9; c.chimney.bends = 3; },
+  ].map((f) => change(ws3, f)).concat(inMode(ws3, 'high'), inMode(ws3, 'overnight'));
+  const opened = designInternals(applyImported(first, parseConfigText(JSON.stringify(ws3)).patch), { keepBaffle: true }), store = { getItem: (k) => (k === STORAGE_KEY ? JSON.stringify(proto) : null), setItem: none, removeItem: none };
+  const linked = bootState({ hash: `#config=${encodeConfig(ws3)}`, storage: store }).config, f5 = bootState({ storage: store }).config;
+  ok(stoves([...sameStove, opened, linked, f5]) === `${'WS-3 '.repeat(8)}WS-3-прототип`, 'Назви файлів: заслінки, вигляд, режим і кімната, файл JSON, посилання й F5 назви моделі не міняють', stoves([...sameStove, opened, linked, f5]));
+  // Те, що міняє саму піч при тому ж корпусі: файл чесно каже «зі змінами».
+  const edits = [
+    (c) => { c.materials.steelThicknessMm = 5; }, (c) => { c.materials.firebrickThicknessCm = 3.5; }, (c) => { c.dimensions.legHeightCm = 20; }, (c) => { c.door.preferredWidthCm = 30; }, (c) => { c.door.glass = false; }, (c) => { c.door.hingeSide = 'right'; }, (c) => { c.door.type = 'tube'; },
+    (c) => { c.chimney.outlet = 'rear'; }, (c) => { c.chimney.route = 'wall'; }, (c) => { c.visibility.shields = true; }, (c) => { c.combustion.tertiary.enabled = true; }, (c) => { c.combustion.catalyst.enabled = true; }, (c) => { c.secondaryAir.bottomIntake = false; },
+  ];
+  const changed = edits.map((f) => stove(design(change(ws3, f))));
+  ok(changed.every((n) => n === 'WS-3-зі-змінами') && stove(inMode(apply(first, 'ws4'), 'overnight')) === 'WS-4-зі-змінами', 'Назви файлів: сталь, шамот, ніжки, дверцята, вихід труби, додаткові деталі й інший бафль дають «зі змінами»', changed.join(' '));
+  const frame = design(change(ws3, (c) => { c.baffle.type = 'frame'; })), both = design(change(ws3, (c) => { c.baffle.type = 'frame'; c.door.type = 'tube'; })), noGlass = design(change(proto, (c) => { c.door.glass = false; }));
+  ok(stoves([frame, both, noGlass]) === 'WS-3-прототип-зі-змінами WS-3-прототип WS-3-прототип-зі-змінами' && stove(noGlass, 'en') === 'WS-3-prototype-modified', 'Назви файлів: WS-3 і прототип з одним корпусом розрізняє бафль', stoves([frame, both, noGlass]));
+  // Інший корпус - розміри: ширина, глибина, висота в см. Піч, з якої креслення не вийшло, теж зберігається.
+  const own = [[54, 46, 65], [53, 47, 65], [53, 46, 66.25]].map(([widthCm, depthCm, heightCm]) => design(change(ws3, (c) => { Object.assign(c.dimensions, { widthCm, depthCm, heightCm }); })));
+  ok(stoves(own) === 'піч-54x46x65 піч-53x47x65 піч-53x46x66.3' && stoves(own, 'en') === 'stove-54x46x65 stove-53x47x65 stove-53x46x66.3' && own.every((c) => modelOf(c) === null), 'Назви файлів: у печі власного розміру - її розміри', stoves(own));
+  const { error } = console; let told = 0; console.error = () => { told++; }; let broken; try { broken = stove({ dimensions: ws3.dimensions }); } finally { console.error = error; }
+  ok(broken === 'піч-53x46x65' && told === 1, 'Назви файлів: збій у визначенні моделі не зриває збереження', broken);
+  ok(JSON.stringify([defaultConfig, MODEL_PRESETS]) === untouched, 'Назви файлів: типова піч і готові моделі від цього не міняються');
 }
 
 console.log(fails === 0 ? '\nALL TESTS PASSED' : `\n${fails} TESTS FAILED`);process.exit(fails === 0 ? 0 : 1);

@@ -756,7 +756,7 @@ export function buildDXF(cfg, lang = 'uk') {
 }
 
 // Технічне креслення у SVG, розміри в мм: види з js/drawing.js, праворуч шви, посадки й технічні вимоги, унизу штамп і футер безпеки.
-export function buildDrawingSVG(cfg, lang = 'uk') {
+export function buildDrawingSVG(cfg, lang = 'uk', date = new Date().toLocaleDateString()) {
   const steelMm = cfg.materials.steelThicknessMm;
   const steelCm = steelMm / 10;
   const brickT = Math.min(cfg.materials.firebrickThicknessCm, 12);
@@ -814,7 +814,7 @@ export function buildDrawingSVG(cfg, lang = 'uk') {
   const titleBlock = `
     <line x1="${margin}" y1="${tbY}" x2="${totalW - margin}" y2="${tbY}" stroke="#172033" stroke-width="1"/>
     <text x="${margin}" y="${tbY + 16}" font-size="11" font-weight="bold" fill="#172033">${tx.tb.title}</text>
-    <text x="${margin}" y="${tbY + 32}" font-size="9" fill="#555">${tx.tb.steel} ${steelMm} ${tx.tolUnit} · ${tx.tb.mass} ${massKg} ${tx.tb.kg} · ${tx.tb.scale} · ${tx.tb.date} ${new Date().toLocaleDateString()}</text>
+    <text x="${margin}" y="${tbY + 32}" font-size="9" fill="#555">${tx.tb.steel} ${steelMm} ${tx.tolUnit} · ${tx.tb.mass} ${massKg} ${tx.tb.kg} · ${tx.tb.scale} · ${tx.tb.date} ${date}</text>
     <text x="${margin}" y="${tbY + 48}" font-size="9.5" font-style="italic" fill="#8a4b00">${esc((STR[lang] || STR.uk).transitionDisclaimerShort)}</text>
   `;
   // ---- ФУТЕР БЕЗПЕКИ (js/safety.js): короткий рядок «оцінка, не сертифікація» мовою lang під штампом ----
@@ -833,8 +833,8 @@ export function buildDrawingSVG(cfg, lang = 'uk') {
 
   const title = lang === 'en' ? 'Woodstove 2 — technical drawing, sizes in mm' : 'Woodstove 2 — технічне креслення, розміри в мм';
   const sub = lang === 'en'
-    ? `steel ${steelMm} mm · firebrick ${round(brickT * 10, 0)} mm · ${new Date().toLocaleDateString()}`
-    : `сталь ${steelMm} мм · шамот ${round(brickT * 10, 0)} мм · ${new Date().toLocaleDateString()}`;
+    ? `steel ${steelMm} mm · firebrick ${round(brickT * 10, 0)} mm · ${date}`
+    : `сталь ${steelMm} мм · шамот ${round(brickT * 10, 0)} мм · ${date}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" font-family="Arial">
     <rect width="${totalW}" height="${totalH}" fill="#fff"/>
     <text x="${margin}" y="${30}" font-size="14" font-weight="bold" fill="#172033">${title}</text>

@@ -1,5 +1,5 @@
 // Експорт сцени: GLTF + STL через three/addons (динамічний імпорт, без зайвої ваги на старті)
-export async function exportGLTF(scene, filename = 'woodstove.gltf') {
+export async function exportGLTF(scene, filename) {
   const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
   const exporter = new GLTFExporter();
   const result = await exporter.parseAsync(scene, { binary: false });
@@ -7,7 +7,7 @@ export async function exportGLTF(scene, filename = 'woodstove.gltf') {
   download(blob, filename);
 }
 
-export async function exportSTL(scene, filename = 'woodstove.stl') {
+export async function exportSTL(scene, filename) {
   const { STLExporter } = await import('three/addons/exporters/STLExporter.js');
   const exporter = new STLExporter();
   const text = exporter.parse(scene, { binary: false });
