@@ -30,6 +30,7 @@ export const STR = {
   uk: {
     title: 'Woodstove 2',
     subtitle: '1 од. = 1 см · внутрішня геометрія підбирається автоматично під макс. ККД · мінімум 30 см',
+    sheetHide: 'Сховати панель', sheetShow: 'Показати панель', moreActions: 'Ще дії',
     tourBtn: 'Тур', tourTitle: 'Тур по Woodstove 2', tourClose: 'Зрозуміло',
     secMode: 'Режим роботи / вид', lblMode: 'Режим', lblView: 'Вид',
     showFirebrick: 'Шамот', showBaffle: 'Бафль', showAirChannels: 'Повітряні канали', showChimney: 'Димохід', sectionView: 'Переріз (розріз)', showGrid: 'Сітка / осі', thermalZones: 'Температурні зони (кольори — модельна оцінка)',
@@ -170,6 +171,7 @@ export const STR = {
   en: {
     title: 'Woodstove 2',
     subtitle: '1 unit = 1 cm · internals auto-designed for max efficiency · minimum 30 cm',
+    sheetHide: 'Hide panel', sheetShow: 'Show panel', moreActions: 'More actions',
     tourBtn: 'Tour', tourTitle: 'Woodstove 2 tour', tourClose: 'Got it',
     secMode: 'Operation mode / view', lblMode: 'Mode', lblView: 'View',
     showFirebrick: 'Firebrick', showBaffle: 'Baffle', showAirChannels: 'Air channels', showChimney: 'Chimney', sectionView: 'Cross-section', showGrid: 'Grid / axes', thermalZones: 'Thermal zones (colors are a model estimate)',

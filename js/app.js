@@ -7,7 +7,7 @@ import { bootState } from './persist.js';
 import { parseConfigText, applyImported, LIMITS } from './sanitize.js';
 import { buildStove, disposeGroup } from './stove-builder.js';
 import { exportGLTF, exportSTL } from './exporters.js';
-import { fileName } from './filenames.js';
+import { fileName, modelOf } from './filenames.js';
 import { buildBOM, bomToCsv, buildDrawingSVG, buildDXF } from './bom.js';
 import { buildSpec } from './spec.js';
 import { calibrateFromLog, isCalibrationCurrent, evaluateCalibration, detectJournalDesync, refreshLogPredictions, emptyCalibration, mergeCalibration, configSnapshot } from './calibration.js';
@@ -72,7 +72,16 @@ function retranslateNotices() {
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0f1115);
-const camera = new THREE.PerspectiveCamera(config.camera.fov, innerWidth / innerHeight, 0.5, 4000);
+// Розмір 3D - це розмір його контейнера: на телефоні він закінчується над панеллю-шторкою (css), а не на весь екран.
+const viewSize = () => ({ w: container.clientWidth || innerWidth, h: container.clientHeight || innerHeight });
+const camera = new THREE.PerspectiveCamera(config.camera.fov, viewSize().w / viewSize().h, 0.5, 4000);
+// fov у three - вертикальний. На екрані, вищому за ширину, піч обрізало б з боків, тож там цей кут дістає ширина.
+function fitCamera() {
+  const { w, h } = viewSize(), a = w / h, half = THREE.MathUtils.degToRad(config.camera.fov / 2);
+  camera.aspect = a;
+  camera.fov = a < 1 ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(half) / a)) : config.camera.fov;
+  camera.updateProjectionMatrix();
+}
 camera.position.set(190, 170, 220);
 // WebGL може бути недоступним (вимкнене апаратне прискорення, старий пристрій, віддалений
 // стіл, політика браузера): конструктор тоді кидає виняток. Раніше це валило весь модуль -
@@ -81,7 +90,7 @@ camera.position.set(190, 170, 220);
 function createRenderer() {
   try {
     const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    r.setSize(innerWidth, innerHeight);
+    r.setSize(viewSize().w, viewSize().h);
     r.setPixelRatio(Math.min(devicePixelRatio, 2));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -249,7 +258,7 @@ function applyExplode(snap = 0) {
 // ---------- камера / види ----------
 function syncCamera(reposition = true) {
   if (!controls) return;
-  camera.fov = config.camera.fov; camera.updateProjectionMatrix();
+  fitCamera();
   const ty = THREE.MathUtils.clamp(config.camera.targetY, config.dimensions.legHeightCm + 10, config.dimensions.legHeightCm + config.dimensions.heightCm);
   controls.target.set(0, ty, 0);
   if (reposition) {
@@ -282,6 +291,14 @@ function applyViewMode() {
   grid.visible = false; axes.visible = false;
   camera.position.set(...def.pos); camera.up.set(...def.up);
   controls.target.set(0, config.dimensions.legHeightCm + config.dimensions.heightCm * 0.5, 0);
+  fitCamera();
+  // Телефон: камера ближче, щоб піч зайняла весь кадр і підписи розмірів не налазили один на одного.
+  if (viewSize().w <= 760) {
+    const { widthCm: W, depthCm: D, heightCm: H, legHeightCm: L } = config.dimensions, side = m === 'drawing-side', top = m === 'drawing-top';
+    const away = Math.max((top ? D : H + L) * 1.5, ((side ? D : W) + 70) / camera.aspect) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    if (top) camera.position.y = Math.min(def.pos[1], L + H + away);
+    else camera.position.set(side ? Math.min(380, W / 2 + away) : 0, controls.target.y, side ? 0 : Math.min(380, D / 2 + away));
+  }
   camera.lookAt(controls.target);
   // updateProjectionMatrix() оновлює лише проєкцію; project() у renderOverlaySVG
   // читає ще й СВІТОВУ матрицю (position/lookAt), яка інакше лишається
@@ -292,14 +309,15 @@ function applyViewMode() {
 }
 function project(v3) {
   const v = v3.clone().project(camera);
-  return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight };
+  const { w, h } = viewSize();
+  return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h };
 }
 function renderOverlaySVG() {
   const { widthCm: W, depthCm: D, heightCm: H, legHeightCm: L } = config.dimensions;
   const u = t('unitCm');
   const svgNS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(svgNS, 'svg');
-  const dims = [];
+  const dims = [], labels = [];
   if (config.viewMode === 'drawing-front') {
     dims.push({ t: `W: ${W} ${u}`, a: new THREE.Vector3(-W / 2, L + 4, D / 2 + 3), b: new THREE.Vector3(W / 2, L + 4, D / 2 + 3) });
     dims.push({ t: `${t('bodyH')}: ${H} ${u}`, a: new THREE.Vector3(W / 2 + 7, L, D / 2 + 3), b: new THREE.Vector3(W / 2 + 7, L + H, D / 2 + 3) });
@@ -331,7 +349,10 @@ function renderOverlaySVG() {
       c.setAttribute('cx', p.x); c.setAttribute('cy', p.y); c.setAttribute('r', '4'); c.setAttribute('fill', '#4f8cff');
       svg.appendChild(c);
     }
-    const tx = (a.x + b.x) / 2, ty = (a.y + b.y) / 2 - 14;
+    const tx = clamp((a.x + b.x) / 2, 54, viewSize().w - 54);
+    let ty = (a.y + b.y) / 2 - 14;
+    while (labels.some(([x, y]) => Math.abs(x - tx) < 106 && Math.abs(y - ty) < 26)) ty += 2; // підписи не накладаються
+    labels.push([tx, ty]);
     // Підпис будуємо через DOM (textContent), а не розміткою: dm.t містить переклад і числа.
     const label = document.createElementNS(svgNS, 'g');
     const rect = document.createElementNS(svgNS, 'rect');
@@ -539,7 +560,7 @@ function restoreSnapshot(snap) {
   saveConfig(config); cache.clear();
   safe(syncUI, 'undo.syncUI'); safe(rebuildStove, 'undo.rebuild'); safe(renderPhysics, 'undo.physics');
   safe(applyViewMode, 'undo.view'); safe(() => syncCamera(false), 'undo.camera');
-  safe(syncDoorBtn); safe(syncExplodeBtn);
+  safe(syncDoorBtn); safe(syncExplodeBtn); safe(selectOwnModel);
   toaster.show({ message: () => t('undoRestored'), autoMs: 3500 });
 }
 // «Скасувати» повертає знімок на момент дії, тож пізніші правки загубились би мовчки.
@@ -687,10 +708,13 @@ function exportTestLogCsv(fullLog = null) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 
+// Готова модель, якою є відкрита піч (сам вибір не зберігається); для власного розміру - WS-6, як у нової печі.
+const ownModelId = () => safe(() => modelOf(config)?.id, 'modelOf') || 'ws6';
+const selectOwnModel = () => { document.getElementById('modelPreset').value = ownModelId(); };
 function syncModelOptions() {
   const select = document.getElementById('modelPreset');
   if (!select) return;
-  const selected = select.value || 'ws6';
+  const selected = select.value || ownModelId();
   setHtml(select, html`${Object.entries(MODEL_PRESETS).map(([id, preset]) => html`<option value="${id}">${t(preset.labelKey)}</option>`)}`);
   select.value = MODEL_PRESETS[selected] ? selected : 'ws6';
 }
@@ -831,9 +855,30 @@ function renderBomSummary(physicsResult = null, prebuilt = null) {  const target
   setHtml(document.getElementById('bomSpec'), html`${buildSpec(bom, lang).map((s) => html`<div><b>${s.name}</b>: ${s.text}</div>`)}`);
 }
 
-function shareConfig() {
+// Шторка (телефон): сховати панель, щоб бачити всю піч, і повернути її на те саме місце прокрутки.
+let sheetScroll = 0;
+function syncSheet() {
+  const closed = document.body.classList.contains('sheet-closed'), b = document.getElementById('sheetToggle');
+  b.textContent = closed ? `▴ ${t('sheetShow')}` : `▾ ${t('sheetHide')}`; b.setAttribute('aria-expanded', String(!closed));
+}
+function toggleSheet() {
+  const panel = document.getElementById('panel');
+  if (!document.body.classList.contains('sheet-closed')) sheetScroll = panel.scrollTop;
+  document.body.classList.toggle('sheet-closed'); syncSheet();
+  panel.scrollTop = sheetScroll;
+}
+function setMoreMenu(open) {
+  document.getElementById('moreMenu').classList.toggle('open', open);
+  document.getElementById('moreToggle').setAttribute('aria-expanded', String(open));
+}
+
+async function shareConfig() {
   const url = new URL(location.href);
   url.hash = `config=${encodeConfig(config)}`;
+  // На телефоні - системне вікно (месенджери, пошта). Закрили його самі - нічого більше не робимо.
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title: t('title'), url: url.href }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
   const copied = navigator.clipboard?.writeText(url.href);
   if (copied) copied.then(() => {
     const button = document.getElementById('shareConfig');
@@ -997,7 +1042,8 @@ function applyI18n() {
   const ol = document.getElementById('tourList');
   // TOUR - статичні константи з i18n.js із <b>; єдине місце, де raw() виправданий.
   if (ol) setHtml(ol, html`${TOUR[lang].map((li) => html`<li>${raw(li)}</li>`)}`);
-  syncModelOptions(); syncDoorBtn(); syncExplodeBtn(); syncUI(); renderPhysics(); retranslateNotices();
+  document.getElementById('moreToggle').title = t('moreActions'); document.getElementById('moreToggle').setAttribute('aria-label', t('moreActions'));
+  syncSheet(); syncModelOptions(); syncDoorBtn(); syncExplodeBtn(); syncUI(); renderPhysics(); retranslateNotices();
   applyNo3dState();
 }
 function syncDoorBtn() {
@@ -1245,7 +1291,7 @@ function bindUI() {
     explodeTarget = config.explode.enabled ? 1 : 0; explodeCur = explodeTarget;
     camera.position.set(190, 170, 220);
     cache.clear(); syncUI(); rebuildStove(); renderPhysics(); applyViewMode();
-    syncCamera(true); syncDoorBtn(); syncExplodeBtn();
+    syncCamera(true); syncDoorBtn(); syncExplodeBtn(); selectOwnModel();
   })));
   document.getElementById('saveJson').addEventListener('click', () => {
     // Без калібрування: імпорт його однаково відкидає (воно особисте, див. sanitize.js), тож файл
@@ -1272,7 +1318,7 @@ function bindUI() {
       // Файл, збережений користувачем, - теж готова геометрія: бафль лишаємо.
       // Калібрування з файлу відкинуто, власне калібрування користувача лишається.
       config = designInternals(applyImported(config, r.patch), { keepBaffle: true });
-      saveConfig(config); cache.clear(); syncUI(); rebuildStove(); renderPhysics(); applyViewMode();
+      saveConfig(config); cache.clear(); syncUI(); rebuildStove(); renderPhysics(); applyViewMode(); safe(selectOwnModel);
       if (r.droppedCalibration) showNotice('calibrationIgnoredFile');
       // Конфіг із чужого файлу так само не перевірений, як із чужого посилання: те саме закривне застереження (js/safety.js).
       // Воно подієве: лишається до закриття ×, а також після «Скинути» й пресета (після F5 зникає: піч із файлу
@@ -1286,6 +1332,14 @@ function bindUI() {
     } catch (err) { console.error('import failed', err); config = snap.config; saveConfig(config); reject('notStove'); }
   });
   document.getElementById('shareConfig').addEventListener('click', shareConfig);
+  document.getElementById('sheetToggle').addEventListener('click', toggleSheet);
+  // Меню «⋯» (телефон): закривається вибором, дотиком повз нього й Escape.
+  document.getElementById('moreToggle').addEventListener('click', (e) => { e.stopPropagation(); setMoreMenu(!document.getElementById('moreMenu').classList.contains('open')); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#moreMenu, #moreToggle')) setMoreMenu(false); });
+  document.getElementById('moreMenu').addEventListener('click', () => setMoreMenu(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('moreMenu').classList.contains('open')) { setMoreMenu(false); document.getElementById('moreToggle').focus(); }
+  });
   document.getElementById('screenshot').addEventListener('click', downloadScreenshot);
   document.getElementById('printPdf').addEventListener('click', printReport);
   document.getElementById('saveCompare').addEventListener('click', () => {
@@ -1399,12 +1453,14 @@ function animate() {
   if (config.viewMode !== '3d' && (t * 10 | 0) % 10 === 0) renderOverlaySVG();
 }
 
-addEventListener('resize', () => {
+// Контейнер міняє розмір і від вікна, і від шторки.
+new ResizeObserver(() => {
   if (!HAS_3D) return;
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  if (config.viewMode !== '3d') renderOverlaySVG();
-});
+  fitCamera();
+  renderer.setSize(viewSize().w, viewSize().h);
+  if (config.viewMode !== '3d') applyViewMode();
+  renderer.render(scene, camera); // setSize очищає полотно: без цього кадр блимає
+}).observe(container);
 
 // ---------- старт ----------
 safe(bindUI, 'bindUI'); safe(applyI18n, 'applyI18n');

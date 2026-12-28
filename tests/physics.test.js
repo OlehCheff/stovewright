@@ -5207,7 +5207,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
           const camera = { position: { toArray: () => [1, 2, 3], fromArray: (a) => log.push('cam:' + a.join()) } };
           const TEST_LOG_KEY = 'k'; const localStorage = { getItem: () => 'JRN' }; const cache = { clear: () => log.push('cache') };
           const setRawJournal = (j) => log.push('journal:' + j); const saveConfig = (c) => log.push('save:' + c.id);
-          const syncUI = () => {}, rebuildStove = () => {}, renderPhysics = () => {}, applyViewMode = () => {}, syncCamera = () => {}, syncDoorBtn = () => {}, syncExplodeBtn = () => {};
+          const syncUI = () => {}, rebuildStove = () => {}, renderPhysics = () => {}, applyViewMode = () => {}, syncCamera = () => {}, syncDoorBtn = () => {}, syncExplodeBtn = () => {}, selectOwnModel = () => {};
           const parseConfigText = (...a) => state.parse(...a);
           const designInternals = (c) => c; const applyImported = (c, p) => { if (state.applyThrows) throw new Error('boom'); return { id: 'imported' }; };
           const setLang = (l) => { lang = l; };
@@ -5744,7 +5744,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     ok(['baffle', 'tube', 'brick'].every((k) => /припущення/.test(PT.uk.fit[k](fitS)) && /assum/.test(PT.en.fit[k](fitS))), 'PROD_TXT.fit (бафль, труба, шамот): температура підписана як припущення (uk, en)');
     // Проводка app.js: друк, «Скасувати» чужого посилання, aria-label, перевірка після екранів.
     ok(/img\{max-width:100%;max-height:340px/.test(app) && /snap\.dropNotice = 'safetyShared'/.test(app) && /snap\.dropNotice\) document\.querySelector/.test(app) && /setAttribute\('aria-label', t\('noticeClose'\)\);\n  \}\);/.test(app) && /k === 'shields'\) \{ rebuildStove\(\); safe\(renderPhysics/.test(app), 'app.js: друк обмежує знімок, «Скасувати» знімає застереження про чуже посилання, aria-label перекладається, екрани оновлюють перевірку');
-    ok(/#notices \.notice button\{position:sticky/.test(rd('css/styles.css')) && /#topbar button:first-child\{margin-left:auto\}/.test(rd('css/styles.css')), 'CSS: кнопка × у повідомленні лишається видимою при прокрутці; рядок кнопок верхньої панелі не обрізає мову');
+    ok(/#notices \.notice button\{position:sticky/.test(rd('css/styles.css')), 'CSS: кнопка × у повідомленні лишається видимою при прокрутці');
   }
 }
 
@@ -6007,6 +6007,42 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   // Третинна труба: довжина в BOM і в 3D з однієї функції (раніше 3D зупинялося на 110 см). Стільник: розмір у BOM той самий, що в 3D і на кресленні.
   const wide = mk('ws6', (c) => { c.dimensions.widthCm = 140; c.combustion.tertiary.enabled = c.combustion.catalyst.enabled = true; }), row = (n) => buildBOM(wide, null, 'uk').parts.find((q) => q.name === n), tube = row('Третинна труба (tertiary)'), comb = row('Каталітичний стільник'), M3 = meshesOf(wide), size = (n, i) => { const v = M3.find((m) => m.own === n).pts.map((q) => q[i]); return Math.max(...v) - Math.min(...v); };
   ok(Math.abs(size('tertiaryTube', 0) - Math.max(tube.wCm, tube.hCm)) < 0.06 && Math.abs(size('catalystDisc', 0) - comb.wCm) < 0.06 && Math.abs(size('catalystDisc', 1) - comb.tCm) < 0.06, 'Третинна труба й стільник: у BOM і в 3D однакові розміри', JSON.stringify([size('tertiaryTube', 0), tube.wCm, tube.hCm, comb.wCm, comb.tCm]));
+}
+
+// Телефон (фаза 5): справжній код шторки, «Поділитися» і вибору моделі з app.js на підміненій сторінці.
+{
+  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), app = read('../js/app.js'), css = read('../css/styles.css'), page = read('../index.html');
+  const { modelOf } = await import('../js/filenames.js'), T5 = (k) => STR.uk[k];
+  const part = (from, to) => { const i = app.indexOf(from), j = app.indexOf(to, i); if (i < 0 || j < 0) throw new Error(`немає коду: ${from}`); return app.slice(i, j); };
+  const run = (env, code) => new Function(...Object.keys(env), code)(...Object.values(env));
+  // Шторка: ховає, повертає, пам'ятає прокрутку, каже екранному читачеві свій стан.
+  const cls = new Set(), btn = { setAttribute(k, v) { this[k] = v; } }, panel = { scrollTop: 420 };
+  const body = { classList: { contains: (c) => cls.has(c), toggle: (c) => { if (cls.delete(c)) return; cls.add(c); panel.scrollTop = 0; } } };
+  const toggle = run({ document: { body, getElementById: (id) => (id === 'panel' ? panel : btn) }, t: T5 }, `${part('let sheetScroll = 0;', 'function setMoreMenu(')}\nreturn toggleSheet;`);
+  toggle(); const shut = [cls.has('sheet-closed'), btn.textContent, btn['aria-expanded']].join('|');
+  toggle(); const back = [cls.has('sheet-closed'), btn.textContent, btn['aria-expanded'], panel.scrollTop].join('|');
+  ok(shut === 'true|▴ Показати панель|false' && back === 'false|▾ Сховати панель|true|420', 'Телефон: шторка ховається й повертається на те саме місце прокрутки', `${shut} ${back}`);
+  // «Поділитися»: на телефоні - системне вікно; закрили його - посилання мовчки не копіюємо; не вийшло або миша - копіюємо.
+  const share = async (coarse, native) => {
+    const log = [], button = {};
+    await run({
+      config: clone(defaultConfig), encodeConfig, t: T5, location: { href: 'https://x.test/' }, matchMedia: () => ({ matches: coarse }), setTimeout: () => {}, window: { prompt: () => log.push('prompt') },
+      navigator: { share: native && (async (d) => { log.push(d.url.startsWith('https://x.test/#config=') ? 'share' : 'bad'); if (native !== 'ok') throw Object.assign(new Error(native), { name: native }); }), clipboard: { writeText: async () => { log.push('copy'); } } },
+      document: { getElementById: () => button },
+    }, `${part('async function shareConfig()', 'function downloadScreenshot(')}\nreturn shareConfig();`);
+    return log.join('+');
+  };
+  const shares = [await share(true, 'ok'), await share(true, 'AbortError'), await share(true, 'NotAllowedError'), await share(true, null), await share(false, 'ok')].join(' ');
+  ok(shares === 'share share share+copy copy copy', 'Телефон: «Поділитися» відкриває системне вікно, а без нього копіює посилання', shares);
+  // Список моделей після F5, файлу, «Скасувати» й «Скинути» показує модель відкритої печі.
+  const listed = (config) => run({ config, modelOf, safe: (f) => f() }, `${part('const ownModelId =', 'const selectOwnModel')}\nreturn ownModelId();`);
+  const mk = (id) => { const c = applyModelPreset(clone(defaultConfig), id); applyModePreset(c, c.operation.mode); return designInternals(c); }, own = mk('ws3'); own.dimensions.widthCm = 60;
+  const list = [...Object.keys(MODEL_PRESETS).map((id) => listed(mk(id))), listed(own)].join(' ');
+  ok(list === `${Object.keys(MODEL_PRESETS).join(' ')} ws6` && (app.match(/selectOwnModel\b/g) || []).length === 4 && app.includes('select.value || ownModelId()'), 'Список моделей показує модель відкритої печі, для власного розміру - WS-6', list);
+  // Розмітка й стилі: 3D над шторкою, цілі 44 px, «Скасувати» вгорі, розмір 3D з контейнера.
+  const menu = page.slice(page.indexOf('<div id="moreMenu">'), page.indexOf('<aside id="panel">'));
+  ok(['screenshot', 'exportGltf', 'exportStl', 'showTour'].every((id) => menu.includes(`id="${id}"`)) && /@media \(max-width:760px\),\(pointer:coarse\)\{\n {2}button,select[^{]*\{min-height:44px/.test(css) && /#canvas-container,#drawing-overlay\{bottom:calc\(var\(--sheet\)/.test(css)
+    && /#stack\{top:60px;bottom:auto/.test(css) && !/setSize\(innerWidth|aspect = innerWidth/.test(app), 'Телефон: меню «⋯», цілі 44 px, 3D над шторкою, повідомлення вгорі');
 }
 
 // Назви файлів (js/filenames.js): модель, вид документа, дата. Готову модель файл називає лише тоді, коли це справді вона.
