@@ -335,14 +335,14 @@ function renderOverlaySVG() {
   const svg = document.createElementNS(svgNS, 'svg');
   const dims = [], labels = [];
   if (config.viewMode === 'drawing-front') {
-    dims.push({ t: `W: ${W} ${u}`, a: new THREE.Vector3(-W / 2, L + 4, D / 2 + 3), b: new THREE.Vector3(W / 2, L + 4, D / 2 + 3) });
+    dims.push({ t: `${t('w')}: ${W} ${u}`, a: new THREE.Vector3(-W / 2, L + 4, D / 2 + 3), b: new THREE.Vector3(W / 2, L + 4, D / 2 + 3) });
     dims.push({ t: `${t('bodyH')}: ${H} ${u}`, a: new THREE.Vector3(W / 2 + 7, L, D / 2 + 3), b: new THREE.Vector3(W / 2 + 7, L + H, D / 2 + 3) });
     if (L > 0) {
       dims.push({ t: `${t('legsH')}: ${L} ${u}`, a: new THREE.Vector3(-W / 2 - 7, 0, D / 2 + 3), b: new THREE.Vector3(-W / 2 - 7, L, D / 2 + 3) });
       dims.push({ t: `${t('totalH')}: ${H + L} ${u}`, a: new THREE.Vector3(W / 2 + 22, 0, D / 2 + 3), b: new THREE.Vector3(W / 2 + 22, L + H, D / 2 + 3) });
     }
   } else if (config.viewMode === 'drawing-side') {
-    dims.push({ t: `D: ${D} ${u}`, a: new THREE.Vector3(W / 2 + 3, L + 4, -D / 2), b: new THREE.Vector3(W / 2 + 3, L + 4, D / 2) });
+    dims.push({ t: `${t('d')}: ${D} ${u}`, a: new THREE.Vector3(W / 2 + 3, L + 4, -D / 2), b: new THREE.Vector3(W / 2 + 3, L + 4, D / 2) });
     dims.push({ t: `${t('bodyH')}: ${H} ${u}`, a: new THREE.Vector3(W / 2 + 3, L, D / 2 + 8), b: new THREE.Vector3(W / 2 + 3, L + H, D / 2 + 8) });
     if (L > 0) {
       dims.push({ t: `${t('legsH')}: ${L} ${u}`, a: new THREE.Vector3(W / 2 + 3, 0, -D / 2 - 7), b: new THREE.Vector3(W / 2 + 3, L, -D / 2 - 7) });
@@ -350,8 +350,8 @@ function renderOverlaySVG() {
     }
   } else {
     const y = L + H + 4;
-    dims.push({ t: `W: ${W} ${u}`, a: new THREE.Vector3(-W / 2, y, D / 2 + 5), b: new THREE.Vector3(W / 2, y, D / 2 + 5) });
-    dims.push({ t: `D: ${D} ${u}`, a: new THREE.Vector3(W / 2 + 5, y, -D / 2), b: new THREE.Vector3(W / 2 + 5, y, D / 2) });
+    dims.push({ t: `${t('w')}: ${W} ${u}`, a: new THREE.Vector3(-W / 2, y, D / 2 + 5), b: new THREE.Vector3(W / 2, y, D / 2 + 5) });
+    dims.push({ t: `${t('d')}: ${D} ${u}`, a: new THREE.Vector3(W / 2 + 5, y, -D / 2), b: new THREE.Vector3(W / 2 + 5, y, D / 2) });
   }
   for (const dm of dims) {
     const a = project(dm.a), b = project(dm.b);
@@ -391,12 +391,12 @@ function renderPhysics() {
   document.getElementById('m-kw').textContent = `${r.metrics.heatOutputKw} ${kwU}`;
   document.getElementById('m-burn').textContent = `${r.metrics.burnTimeHours} ${t('unitH')}`;
   document.getElementById('m-draft').textContent = `${r.metrics.draftPa} ${t('unitPa')} · ${r.metrics.fireboxLiters} ${t('unitL')}`;
-  document.getElementById('m-secondary-area').textContent = `${r.metrics.secondaryOpeningAreaCm2} cm²`;
-  document.getElementById('m-secondary-velocity').textContent = `${r.metrics.secondaryVelocityMs} m/s`;
+  document.getElementById('m-secondary-area').textContent = `${r.metrics.secondaryOpeningAreaCm2} ${t('unitCm2')}`;
+  document.getElementById('m-secondary-velocity').textContent = `${r.metrics.secondaryVelocityMs} ${t('unitMs')}`;
   // Дверцята без скла: air-wash немає, тож замість нулів його клітинки показують прочерк.
   const washCells = hasDoorGlass(config);
-  document.getElementById('m-airwash-area').textContent = washCells ? `${r.metrics.airWashOpeningAreaCm2} cm²` : '—';
-  document.getElementById('m-airwash-velocity').textContent = washCells ? `${r.metrics.airWashVelocityMs} m/s` : '—';
+  document.getElementById('m-airwash-area').textContent = washCells ? `${r.metrics.airWashOpeningAreaCm2} ${t('unitCm2')}` : '—';
+  document.getElementById('m-airwash-velocity').textContent = washCells ? `${r.metrics.airWashVelocityMs} ${t('unitMs')}` : '—';
   // Усі модельні температури блоку Expert (T повітря після підігріву, допалювання, за теплообмінником, вхід і вихід
   // димоходу) ставляться з реєстру js/temperatures.js: підпис, джерело й місце в тракті живуть там, а не по рядках.
   for (const row of MODEL_TEMPS) {
@@ -404,19 +404,19 @@ function renderPhysics() {
     if (el) el.textContent = `${r.metrics[row.metric]} °C`;
   }
   if (!washCells) document.getElementById('m-airwash-preheat').textContent = '—';
-  document.getElementById('m-residence').textContent = `${r.metrics.gasResidenceSeconds} s`;
+  document.getElementById('m-residence').textContent = `${r.metrics.gasResidenceSeconds} ${t('unitS')}`;
   document.getElementById('m-flue-loss').textContent = `${r.metrics.flueLossPct}%`;
   document.getElementById('m-thermal-eff').textContent = `${r.metrics.combustionEfficiencyPct}% → ${r.metrics.efficiencyPct}%`;
   document.getElementById('m-secondary-active').textContent = r.metrics.secondaryActive ? t('secActive') : t('secInactive');
   document.getElementById('m-equiv-ratio').textContent = `${r.metrics.lambda} (${r.metrics.equivalenceRatio})`;
-  document.getElementById('m-tertiary-area').textContent = `${r.metrics.tertiaryAreaCm2} cm²`;
+  document.getElementById('m-tertiary-area').textContent = `${r.metrics.tertiaryAreaCm2} ${t('unitCm2')}`;
   // Нижній вхід secondary: «відкрито / повна» і послідовна площа шляху.
   // Прочерк — коли каналу фізично немає (низькі ніжки або опція вимкнена).
   safe(() => {
     const el = document.getElementById('m-intake-area');
-    if (el) el.textContent = r.metrics.secondaryIntakeFullCm2 > 0 ? `${r.metrics.secondaryIntakeOpenCm2} / ${r.metrics.secondaryIntakeFullCm2} cm²` : '—';
+    if (el) el.textContent = r.metrics.secondaryIntakeFullCm2 > 0 ? `${r.metrics.secondaryIntakeOpenCm2} / ${r.metrics.secondaryIntakeFullCm2} ${t('unitCm2')}` : '—';
     const pathEl = document.getElementById('m-intake-path');
-    if (pathEl) pathEl.textContent = `${r.metrics.secondaryPathAreaCm2} cm²`;
+    if (pathEl) pathEl.textContent = `${r.metrics.secondaryPathAreaCm2} ${t('unitCm2')}`;
   }, 'intakeMetrics');
   const roomPipeEl = document.getElementById('m-room-pipe');
   if (roomPipeEl) roomPipeEl.textContent = `${r.metrics.roomPipeGainPct}% (Σ ${r.metrics.efficiencyWithPipePct}%)`;
@@ -436,7 +436,7 @@ function renderPhysics() {
   }
   for (const wmsg of r.warnings) {
     const li = document.createElement('li'); li.className = wmsg.level;
-    li.textContent = `[${wmsg.code}] ${warnText(wmsg.code, wmsg.message, r.metrics)}`;
+    li.dataset.code = wmsg.code; li.textContent = warnText(wmsg.code, wmsg.message, r.metrics); // код лише для розробника
     ul.appendChild(li);
   }
   // Захист: падіння одного рендер-кроку (напр., друкарська помилка в новій панелі)
@@ -622,7 +622,7 @@ function renderTestLog() {
     // Підозрілі записи (підтверджені користувачем або старі з ККД, заклампованим до 100 %) - з позначкою; дані не змінюємо.
     const doubtful = e.suspect === true || +e.measuredEffPct >= 100;
     const mark = doubtful ? html`<span class="bad" title="${t('tbSuspectMark')}">⚠ </span>` : '';
-    return html`<li>${mark}<b>${new Date(e.ts).toLocaleDateString()}</b> · ${e.mode} · ${e.species} · ${e.moisturePct}%<br>
+    return html`<li>${mark}<b>${new Date(e.ts).toLocaleDateString()}</b> · ${modeText(e.mode)} · ${optionText('woodSpecies', e.species)} · ${e.moisturePct}%<br>
       ${t('predicted')}: ${e.predictedKw} ${t('unitKw')} → ${t('measured')}: ${e.measuredKw} ${t('unitKw')} <span class="${Math.abs(e.deviationPct) <= 15 ? '' : 'bad'}">(${dev}${e.deviationPct}%)</span></li>`;
   });
   setHtml(ul, rows.length ? html`${rows}` : html`<li class="sub">${t('noTestsYet')}</li>`);
@@ -695,8 +695,8 @@ function renderCalibrationSummary() {
   }
   const modeRows = Object.entries(cal.modeScale || {})
     .filter(([, v]) => Math.abs(v - 1) > 0.001)
-    .map(([m, v]) => `${m} ×${v}${clamped.includes(m) ? ` (${t('calClamped')})` : ''}`).join(' · ');
-  const clampedNote = clamped.length ? html`<br><span class="sub">${t('calClampedNote')} ${clamped.join(', ')}</span>` : '';
+    .map(([m, v]) => `${modeText(m)} ×${v}${clamped.includes(m) ? ` (${t('calClamped')})` : ''}`).join(' · ');
+  const clampedNote = clamped.length ? html`<br><span class="sub">${t('calClampedNote')} ${clamped.map(modeText).join(', ')}</span>` : '';
   const desyncNote = sync.count ? html`<br><span class="bad">${t('calDesync').replace('${count}', sync.count)}</span>` : '';
   const excl = config.calibration.excludeStartUp ? html` (${t('calExcludeStartUp')})` : '';
   setHtml(target, html`<b>${t('calibrationApplied')}</b> · ${stats.samples} ${t('calibrationSamples')}${excl}<br>
@@ -814,7 +814,7 @@ function renderRoomSummary(prepared = null) {
   const target = document.getElementById('roomResult');
   if (!target) return;
   const r = prepared || evaluateRoom(config);
-  setHtml(target, html`${t('roomVolume')}: <b>${r.volume} ${t('unitM3')}</b> · ${t('roomNeed')}: <b>${r.targetKw} ${t('unitKw')}</b> · ${t('roomActual')}: <b>${r.actualKw} ${t('unitKw')}</b> (${t('roomForMode')} ${r.mode}) <span class="${r.status === 'low' ? 'bad' : r.status === 'oversized' ? 'warn' : 'ok'}">${roomStatusText(r)}</span>`);
+  setHtml(target, html`${t('roomVolume')}: <b>${r.volume} ${t('unitM3')}</b> · ${t('roomNeed')}: <b>${r.targetKw} ${t('unitKw')}</b> · ${t('roomActual')}: <b>${r.actualKw} ${t('unitKw')}</b> (${t('roomForMode').replace('${mode}', modeText(r.mode))}) <span class="${r.status === 'low' ? 'bad' : r.status === 'oversized' ? 'warn' : 'ok'}">${roomStatusText(r)}</span>`);
   safe(() => renderRoomAdvice(r), 'roomAdvice');
 }
 // Рядки, які читач екрана озвучує сам (role="status"): без змін не чіпаємо, інакше він повторював би те саме на кожен рух повзунка.
@@ -913,7 +913,7 @@ function printVerdictBlock() {
   const items = [
     ...validation.errors.map((i) => `✕ ${validationText(i)}`),
     ...validation.warnings.map((i) => `! ${validationText(i)}`),
-    ...r.warnings.filter((w) => w.level !== 'info').map((w) => `${w.level === 'danger' ? '✕' : '!'} [${w.code}] ${warnText(w.code, w.message, r.metrics)}`),
+    ...r.warnings.filter((w) => w.level !== 'info').map((w) => `${w.level === 'danger' ? '✕' : '!'} ${warnText(w.code, w.message, r.metrics)}`),
     ...(fit > 0 ? [`! ${t('bomFitIssues').replace('${count}', fit)}`] : []),
     ...(room.status === 'ok' ? [] : [`! ${t('secPurpose')}: ${roomStatusText(room)}`]),
   ];
@@ -1130,10 +1130,13 @@ function syncGlass() {
   for (const id of ['glassColor', 'glassTempC', 'glassTempC-v', 'airWashIntakePct-v']) document.getElementById(id).disabled = !glass;
   document.getElementById('airNoGlass').hidden = glass;
 }
+// Назва режиму чи породи дров така, як у списку на панелі, мовою інтерфейсу. Невідоме значення з чужого журналу показуємо як є.
+function optionText(id, value) { return [...document.getElementById(id).options].find((o) => o.value === value)?.textContent ?? value; }
+function modeText(mode) { return optionText('operationMode', mode); }
 // Рядок під перемикачем режиму: де зараз стоять три повзунки повітря. Дверцята без скла повітря на скло не мають.
 function renderModeHint() {
   const pct = (key, path) => `${t(key)} ${Math.round(getByPath(config, path))}%`;
-  document.getElementById('modeHint').textContent = [config.operation.mode, pct('airShortWood', 'primaryAir.openPct'), pct('airShortBaffle', 'operation.secondaryAirPct'),
+  document.getElementById('modeHint').textContent = [modeText(config.operation.mode), pct('airShortWood', 'primaryAir.openPct'), pct('airShortBaffle', 'operation.secondaryAirPct'),
     ...(hasDoorGlass(config) ? [pct('airShortGlass', 'airWash.intakePct')] : [])].join(' · ');
   document.getElementById('airReset').disabled = Object.entries(modeAir(config)).every(([path, v]) => getByPath(config, path) === v);
 }

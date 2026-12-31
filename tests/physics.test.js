@@ -5340,8 +5340,8 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   // ---- (2) Підписи: роль + місце в тракті + джерело, uk і en ----
   const SRC = { model: { uk: /модельна оцінка/, en: /model estimate/ }, user: { uk: /ваш вимір, у модель не входить/, en: /your reading, not used by the model/ } };
   const PLACE = {
-    secondaryChannel: { uk: [/^T повітря secondary/, /після підігріву/], en: [/^Secondary air temp\./, /after preheat/] },
-    airwashChannel: { uk: [/^T повітря air-wash/, /після підігріву/], en: [/^Air-wash air temp\./, /after preheat/] },
+    secondaryChannel: { uk: [/^T повітря бафля/, /після підігріву/], en: [/^Secondary air temp\./, /after preheat/] },
+    airwashChannel: { uk: [/^T повітря на скло/, /після підігріву/], en: [/^Air-wash air temp\./, /after preheat/] },
     afterburnZone: { uk: [/^T газу/, /в зоні допалювання/], en: [/^Gas temp\./, /afterburn zone/] },
     heatExchange: { uk: [/^T газу/, /за теплообмінними ходами печі/, /до патрубка/], en: [/^Gas temp\./, /stove heat-exchange passes/, /before the connector/] },
     flueInlet: { uk: [/^T газу/, /на вході в димохід/], en: [/^Gas temp\./, /at the flue inlet/] },
@@ -6083,6 +6083,26 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   // Модель на аркуші: угорі й у штампі; без назви аркуш такий, як був. Назва з чужими знаками розмітку не ламає.
   const c7 = applyModelPreset(normalizeConfig(clone(defaultConfig)), 'ws7'), plain = buildDrawingSVG(c7, 'uk', '1.1.2027'), named = buildDrawingSVG(c7, 'uk', '1.1.2027', 'WS-7 <b>');
   ok(named.replace('<tspan font-weight="bold" fill="#172033">WS-7 &lt;b&gt;</tspan> · ', '').replace(' · WS-7 &lt;b&gt;</text>', '</text>') === plain && !plain.includes('WS-7'), 'Аркуш креслення: назва моделі вгорі й у штампі, решта без змін');
+}
+
+// Українська панель без англійських слів і літер. Лишаються тільки назви, однакові в усіх мовах: файли, норми, моделі, CO, T.
+{
+  const { getByPath, modeAir } = await import('../js/config.js'), read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), app = read('../js/app.js'), page = read('../index.html');
+  const same = new Set('Stovewright WS CSV SVG DXF JSON PDF GLTF glTF STL WebGL CO CFD ISO mK BF EN UA T'.split(' ')), seven = new Proxy({}, { get: (o, k) => (k === 'square' ? undefined : 7) }), bad = [];
+  const look = (where, s) => { for (const w of String(s).replace(/<[^>]*>|\$\{\w+\}|woodstove2ConfigV1\.corrupt|&\w+;|3D|°C/g, ' ').match(/[A-Za-z]+/g) || []) if (!same.has(w)) bad.push(`${where}: ${w}`); };
+  const walk = (where, o, arg) => { for (const [k, v] of Object.entries(o)) look(`${where}.${k}`, typeof v === 'function' ? v(arg) : v); };
+  walk('STR', STR.uk); walk('TOUR', TOUR.uk); walk('TB_TXT', TB_TXT.uk, seven); walk('WARN_TXT', WARN_TXT.uk, 7); walk('VALIDATION_TXT', VALIDATION_TXT.uk, seven); walk('OUTLET_TXT', OUTLET_TXT.uk, seven); look('VALIDATION_TXT.square', VALIDATION_TXT.uk.BOTTOM_INTAKE_CHOKED({ square: true, area: 7, need: 7 }));
+  look('index.html', page.replace(/<!--[\s\S]*?-->|<(script|style)[\s\S]*?<\/\1>/g, ' ')); for (const [, v] of page.replace(/<script[\s\S]*?<\/script>/g, ' ').matchAll(/ (?:title|aria-label|placeholder)="([^"]*)"/g)) look('index.html @', v);
+  ok(bad.length === 0, 'Українська панель: англійських слів немає', bad.slice(0, 12).join('; '));
+  // Режими й вигляди мають назви обома мовами; рядок режиму, кімната, журнал і калібрування беруть їх зі списку на панелі.
+  const list = (id) => [...page.match(new RegExp(`<select id="${id}"[\\s\\S]*?</select>`))[0].matchAll(/<option value="([^"]+)" data-i18n="(\w+)">/g)].map((m) => ({ value: m[1], key: m[2] })), modes = list('operationMode');
+  const part = (from, to) => { const i = app.indexOf(from), j = app.indexOf(to, i); if (i < 0 || j < 0) throw new Error(`немає коду: ${from}`); return app.slice(i, j); };
+  const hint = (lang, mode) => { const c = applyModePreset(normalizeConfig(clone(defaultConfig)), mode), el = { operationMode: { options: modes.map((m) => ({ value: m.value, textContent: STR[lang][m.key] })) }, modeHint: {}, airReset: {} };
+    return new Function('document', 'config', 't', 'getByPath', 'hasDoorGlass', 'modeAir', `${part('function optionText(', '// Динамічний імпорт експортера')}\nrenderModeHint(); return [document.getElementById('modeHint').textContent, modeText('чужий'), document.getElementById('airReset').disabled].join('|');`)({ getElementById: (id) => el[id] }, c, (k) => STR[lang][k], getByPath, hasDoorGlass, modeAir); };
+  const lines = OPERATION_MODES.map((m) => hint('uk', m)), names = modes.map((m) => STR.uk[m.key]);
+  ok(modes.map((m) => m.value).join() === OPERATION_MODES.join() && new Set(names).size === 5 && lines[0] === 'Розпал · під дрова 95% · бафль 85% · скло 85%|чужий|true' && lines.every((s, i) => s.startsWith(`${names[i]} · `)) && hint('en', 'low').startsWith('low · wood 28%')
+    && list('viewMode').length === 4 && ['uk', 'en'].every((l) => [...modes, ...list('viewMode')].every((o) => STR[l][o.key])), 'Режими й вигляди: назви обома мовами, рядок режиму мовою панелі', lines.join('; '));
+  ok(!/\$\{(e|r|w|wmsg)\.(mode|species|code)\}/.test(app) && !/cm²|m\/s|`[A-Z]: \$\{/.test(app) && (app.match(/modeText\(|map\(modeText\)/g) || []).length >= 6, 'app.js: режим, порода, код попередження й одиниці не потрапляють на екран сирими');
 }
 
 // Телефон (фаза 5): справжній код шторки, «Поділитися» і вибору моделі з app.js на підміненій сторінці.

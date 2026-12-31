@@ -534,7 +534,7 @@ export const PhysicsModel = {
     if (efficiencyPct < EFFICIENCY_LOW_PCT && mode !== 'overnight')
       warnings.push({ level: 'warn', code: 'INEFFICIENT_MODE', message: `Неефективний режим: ККД < ${EFFICIENCY_LOW_PCT}%.` });
     if (hasWash && washGap < 0.9 && flame > 0.75)
-      warnings.push({ level: 'warn', code: 'DIRTY_GLASS', message: 'Закопчення скла: вузький air-wash при сильному полум’ї.' });
+      warnings.push({ level: 'warn', code: 'DIRTY_GLASS', message: 'Закопчення скла: вузька щілина повітря на скло при сильному полум’ї.' });
     // Порівнюємо з тим самим округленням, що показує повідомлення (1 знак): інакше при 7.96 Па
     // воно писало б «Слабка тяга (8 Па)». Для overnight поріг нижчий (DRAFT_WEAK_OVERNIGHT_PA).
     if (round(draftPa, 1) < (mode === 'overnight' ? DRAFT_WEAK_OVERNIGHT_PA : DRAFT_WEAK_PA))
@@ -543,15 +543,15 @@ export const PhysicsModel = {
       warnings.push({ level: 'info', code: 'BAFFLE_GAP', message: 'Великий передній зазор бафля — гази йдуть повз догорання.' });
     // Пластина: поріг 0,62 підібрано, коли площу множили на неіснуючу заслінку (55 %); 0,62 / 0,55 дає той самий поріг в отворах.
     if (secondaryCoverage < (frame ? 0.62 : 1.13) && mode !== 'overnight')
-      warnings.push({ level: 'warn', code: 'SECONDARY_RESTRICTED', message: 'Замала площа secondary-отворів для обʼєму топки.' });
+      warnings.push({ level: 'warn', code: 'SECONDARY_RESTRICTED', message: 'Замала площа отворів бафля для обʼєму топки.' });
     if (secondaryPreheatC < 130)
-      warnings.push({ level: 'warn', code: 'SECONDARY_COLD', message: 'Secondary air недостатньо підігрівається перед догоранням.' });
+      warnings.push({ level: 'warn', code: 'SECONDARY_COLD', message: 'Повітря бафля недостатньо підігрівається перед догоранням.' });
     if (airWashVelocityMs > 2.0 && washWidthPct < 80)
-      warnings.push({ level: 'warn', code: 'AIRWASH_JETS', message: 'Air-wash може працювати струменями: розширте slot або зменште intake.' });
+      warnings.push({ level: 'warn', code: 'AIRWASH_JETS', message: 'Повітря на скло може йти струменями: розширте його щілину або прикрийте його заслінку.' });
     if (hasWash && airWashCoverage < 0.55 && mode !== 'overnight')
       warnings.push({ level: 'warn', code: 'AIRWASH_LOW', message: 'Недостатнє покриття скла повітряною завісою.' });
     if (mode === 'start-up' && burnTimeHours > STARTUP_LONG_H)
-      warnings.push({ level: 'info', code: 'STARTUP_LONG', message: 'Start-up з довгим горінням — перевірте подачу повітря.' });
+      warnings.push({ level: 'info', code: 'STARTUP_LONG', message: 'Розпал із довгим горінням — перевірте подачу повітря.' });
     if (bodyTempC > 420 && steelMm <= STEEL_THIN_MM)
       warnings.push({ level: 'danger', code: 'STEEL_OVERHEAT', message: `Корпус ~${round(bodyTempC, 0)}°C при сталі ≤${STEEL_THIN_MM} мм: збільшіть ізоляцію або товщину сталі.` });
     if (moisturePct > 22)
