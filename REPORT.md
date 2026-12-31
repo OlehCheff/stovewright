@@ -1,10 +1,10 @@
-# Woodstove 2 — Звіт по проєкту
+# Stovewright — Звіт по проєкту
 
 ## 1. Загальна інформація
 
 | | |
 |---|---|
-| Назва | **Woodstove 2** — 3D-конфігуратор дров'яної печі |
+| Назва | **Stovewright** — 3D-конфігуратор дров'яної печі |
 | Live | https://olehcheff.github.io/woodstove2/ |
 | Репозиторій | `OlehCheff/woodstove2`, гілка `main` |
 | Стек | чистий ES-модулі, three.js 0.160 (importmap), без збірки |

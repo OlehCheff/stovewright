@@ -831,7 +831,7 @@ export function buildDrawingSVG(cfg, lang = 'uk', date = new Date().toLocaleDate
   `;
   const totalH = round(safetyY0 + (safetyLines.length - 1) * 13 + 14, 1);
 
-  const title = lang === 'en' ? 'Woodstove 2 — technical drawing, sizes in mm' : 'Woodstove 2 — технічне креслення, розміри в мм';
+  const title = lang === 'en' ? 'Stovewright — technical drawing, sizes in mm' : 'Stovewright — технічне креслення, розміри в мм';
   const sub = lang === 'en'
     ? `steel ${steelMm} mm · firebrick ${round(brickT * 10, 0)} mm · ${date}`
     : `сталь ${steelMm} мм · шамот ${round(brickT * 10, 0)} мм · ${date}`;

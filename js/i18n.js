@@ -28,10 +28,10 @@ export function setLang(l) {
 
 export const STR = {
   uk: {
-    title: 'Woodstove 2',
+    title: 'Stovewright',
     subtitle: '1 од. = 1 см · внутрішня геометрія підбирається автоматично під макс. ККД · мінімум 30 см',
     sheetHide: 'Сховати панель', sheetShow: 'Показати панель', moreActions: 'Ще дії',
-    tourBtn: 'Тур', tourTitle: 'Тур по Woodstove 2', tourClose: 'Зрозуміло',
+    tourBtn: 'Тур', tourTitle: 'Тур по Stovewright', tourClose: 'Зрозуміло',
     secMode: 'Режим роботи / вид', lblMode: 'Режим', lblView: 'Вид',
     showFirebrick: 'Шамот', showBaffle: 'Бафль', showAirChannels: 'Повітряні канали', showChimney: 'Димохід', sectionView: 'Переріз (розріз)', showGrid: 'Сітка / осі', thermalZones: 'Температурні зони (кольори — модельна оцінка)',
     // Легенда 3D-зон: показується лише при увімкненому чекбоксі. Кольори й шкали не змінювались: це текст, а не поведінка.
@@ -110,7 +110,7 @@ export const STR = {
      exportLoadFailed: 'Не вдалося завантажити модуль експорту (немає мережі або CDN недоступний). Спробуйте ще раз.',
      bootFailed: 'Не вдалося відновити збережений проєкт; завантажено типову піч.',
      importErr_parse: 'Не вдалося завантажити: це не коректний JSON. Поточний проєкт не змінено.',
-     importErr_notStove: 'Не вдалося завантажити: у даних немає параметрів печі Woodstove. Поточний проєкт не змінено.',
+     importErr_notStove: 'Не вдалося завантажити: у даних немає параметрів печі. Поточний проєкт не змінено.',
      importErr_tooLarge: 'Не вдалося завантажити: даних забагато (ліміт 200 КБ). Поточний проєкт не змінено.',
      importErr_tooComplex: 'Не вдалося завантажити: занадто складна структура даних. Поточний проєкт не змінено.',
      calibrationIgnoredFile: 'Ігноровано калібрування з файлу: воно не застосовується автоматично. Ваше власне калібрування не змінено.',
@@ -169,10 +169,10 @@ export const STR = {
     bomFitIssues: '⚠ Посадок, що потребують виправлення: ${count} (див. креслення SVG).',
   },
   en: {
-    title: 'Woodstove 2',
+    title: 'Stovewright',
     subtitle: '1 unit = 1 cm · internals auto-designed for max efficiency · minimum 30 cm',
     sheetHide: 'Hide panel', sheetShow: 'Show panel', moreActions: 'More actions',
-    tourBtn: 'Tour', tourTitle: 'Woodstove 2 tour', tourClose: 'Got it',
+    tourBtn: 'Tour', tourTitle: 'Stovewright tour', tourClose: 'Got it',
     secMode: 'Operation mode / view', lblMode: 'Mode', lblView: 'View',
     showFirebrick: 'Firebrick', showBaffle: 'Baffle', showAirChannels: 'Air channels', showChimney: 'Chimney', sectionView: 'Cross-section', showGrid: 'Grid / axes', thermalZones: 'Thermal zones (colors are a model estimate)',
     thermalZonesHint: 'Zone colors are a model estimate, not a measurement; each zone has its own scale, so the same color does not mean the same temperature. Firebox: gas temp. in the afterburn zone; above the baffle: gas temp. at the baffle exit (an intermediate estimate); chimney: gas temp. after the stove heat-exchange passes, not in the pipe itself.',
@@ -248,7 +248,7 @@ export const STR = {
      exportLoadFailed: 'Could not load the export module (offline or the CDN is unreachable). Try again.',
      bootFailed: 'Could not restore the saved project; the default stove was loaded.',
      importErr_parse: 'Could not load: this is not valid JSON. The current project is unchanged.',
-     importErr_notStove: 'Could not load: the data has no Woodstove parameters. The current project is unchanged.',
+     importErr_notStove: 'Could not load: the data has no stove parameters. The current project is unchanged.',
      importErr_tooLarge: 'Could not load: too much data (limit 200 KB). The current project is unchanged.',
      importErr_tooComplex: 'Could not load: the data structure is too complex. The current project is unchanged.',
      calibrationIgnoredFile: 'Calibration from the file was ignored: it is never applied automatically. Your own calibration is unchanged.',
@@ -352,7 +352,7 @@ export const PROD_TXT = {
     notesTubeDoor: [
       'Дверцята: раму з боку печі зачистити врівень; навколо отвору під лінійкою щілина не більше 1 мм; смужка паперу, затиснута дверцятами, ніде не виходить вільно.',
     ],
-    tb: { title: 'Woodstove 2 — виробниче креслення', mass: 'Маса (оцінка)', kg: 'кг', steel: 'Сталь', scale: 'не в масштабі', date: 'Дата' },
+    tb: { title: 'Stovewright — виробниче креслення', mass: 'Маса (оцінка)', kg: 'кг', steel: 'Сталь', scale: 'не в масштабі', date: 'Дата' },
     unitM: 'м', total: 'Разом швів', tolUnit: 'мм', csvTolLabel: 'ДОПУСКИ', csvNoteLabel: 'ПРИМІТКА', csvSpecLabel: 'Матеріали',
     csvTolerances: "ISO 2768-mK (деталі), ISO 13920-BF (зварні вузли), ISO 9013 (різ); шви ISO 2553, процес 135, ISO 5817-C; зазори вільних деталей уже враховані в розмірах",
   },
@@ -398,7 +398,7 @@ export const PROD_TXT = {
     notesTubeDoor: [
       'Door: grind the stove side of the frame flush; around the opening the gap under a straightedge is 1 mm at most; a paper strip clamped by the door must not pull out freely anywhere.',
     ],
-    tb: { title: 'Woodstove 2 - production drawing', mass: 'Mass (estimate)', kg: 'kg', steel: 'Steel', scale: 'not to scale', date: 'Date' },
+    tb: { title: 'Stovewright - production drawing', mass: 'Mass (estimate)', kg: 'kg', steel: 'Steel', scale: 'not to scale', date: 'Date' },
     unitM: 'm', total: 'Total weld', tolUnit: 'mm', csvTolLabel: 'TOLERANCES', csvNoteLabel: 'NOTE', csvSpecLabel: 'Materials',
     csvTolerances: 'ISO 2768-mK (parts), ISO 13920-BF (welded assemblies), ISO 9013 (cutting); welds ISO 2553, process 135, ISO 5817-C; loose-part gaps already included in sizes',
   },
