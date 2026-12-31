@@ -1,7 +1,7 @@
 # Stovewright
 
 Браузерний 3D-конфігуратор дров'яної печі з оціночним розрахунком і виробничими
-документами. Живе посилання: https://olehcheff.github.io/woodstove2/
+документами. Живе посилання: https://olehcheff.github.io/stovewright/
 
 ## Для кого
 
@@ -100,7 +100,7 @@ npm run bench         # опційно: вимірювання часу підб
 ## Структура
 
 ```
-woodstove2/
+stovewright/
 ├── index.html            # сторінка, importmap для three.js
 ├── css/styles.css
 ├── js/

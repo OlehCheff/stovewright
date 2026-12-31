@@ -4,7 +4,7 @@
 //   npm i -D playwright && npx playwright install chromium
 import { launchIfAvailable } from './smoke.helper.mjs';
 
-const URL = process.env.SMOKE_URL || 'https://olehcheff.github.io/woodstove2/';
+const URL = process.env.SMOKE_URL || 'https://olehcheff.github.io/stovewright/';
 
 const result = await launchIfAvailable();
 if (!result) {

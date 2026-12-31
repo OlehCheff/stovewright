@@ -5,15 +5,15 @@
 | | |
 |---|---|
 | Назва | **Stovewright** — 3D-конфігуратор дров'яної печі |
-| Live | https://olehcheff.github.io/woodstove2/ |
-| Репозиторій | `OlehCheff/woodstove2`, гілка `main` |
+| Live | https://olehcheff.github.io/stovewright/ (до 2026-12-31 — `/woodstove2/`; стара адреса переводить на нову) |
+| Репозиторій | `OlehCheff/stovewright` (до 2026-12-31 — `woodstove2`), гілка `main` |
 | Стек | чистий ES-модулі, three.js 0.160 (importmap), без збірки |
 | Деплой | GitHub Pages (потрібен `Ctrl+F5` — конфіг кешується в localStorage) |
 
 ## 2. Структура
 
 ```
-woodstove2/
+stovewright/
 ├── index.html
 ├── css/styles.css
 ├── js/
