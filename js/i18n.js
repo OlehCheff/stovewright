@@ -72,7 +72,7 @@ export const STR = {
     doorType: 'Дверцята', doorTypeStrip: 'Рама із суцільного квадрата', doorTypeTube: 'Рама з труби',
     newDesignHint: 'Рама з труби (бафль і дверцята) — конструкція прототипу WS-3. Її пораховано лише для корпусу 53×46×65 см і ще не перевірено в металі.',
     share: 'Поділитися', copied: 'Посилання скопійовано', compare: 'Порівняння', saveCompare: 'Запамʼятати для порівняння',
-    clearCompare: 'Очистити порівняння', screenshot: 'Знімок', printPdf: 'Друк / PDF',
+    clearCompare: 'Очистити порівняння', screenshot: 'Знімок', printPdf: 'Друк / PDF', printFailed: 'Друк не вдався', exportGltfTip: 'Експорт сцени в glTF', exportStlTip: 'Експорт сцени в STL',
     secSafety: 'Монтаж і безпека',
     secValidation: 'Перевірка конфігурації', validConfig: 'Конфігурація пройшла перевірки застосунку (це не гарантія безпеки)',
     validConfigNotes: 'Помилок немає, але є зауваження — див. нижче та «Проблеми».', validConfigDanger: 'Є критичні проблеми — див. «Проблеми».', validConfigErrors: 'Конфігурація має помилки — див. нижче.', noPhysicsWarnings: 'Фізичних попереджень немає (див. перевірку конфігурації).',
@@ -209,7 +209,7 @@ export const STR = {
     doorType: 'Door', doorTypeStrip: 'Solid square-bar frame', doorTypeTube: 'Tube frame',
     newDesignHint: 'The tube frame (baffle and door) is the WS-3 prototype design. It has been calculated only for a 53×46×65 cm body and has not been tested in metal yet.',
     share: 'Share', copied: 'Link copied', compare: 'Compare', saveCompare: 'Save for comparison',
-    clearCompare: 'Clear comparison', screenshot: 'Screenshot', printPdf: 'Print / PDF',
+    clearCompare: 'Clear comparison', screenshot: 'Screenshot', printPdf: 'Print / PDF', printFailed: 'Print failed', exportGltfTip: 'Export scene as glTF', exportStlTip: 'Export scene as STL',
     secSafety: 'Installation and safety',
     secValidation: 'Configuration check', validConfig: 'Configuration passed the app checks (not a safety guarantee)',
     validConfigNotes: 'No errors, but there are notes - see below and "Issues".', validConfigDanger: 'There are critical problems - see "Issues".', validConfigErrors: 'The configuration has errors - see below.', noPhysicsWarnings: 'No physics warnings (see the configuration check).',
@@ -533,7 +533,7 @@ export const WARN_TXT = {
 };
 
 // Яке саме поле метрик підставляти в кожен ПАРАМЕТРИЗОВАНИЙ текст WARN_TXT.
-// Раніше app.js мав ланцюжок if-ів із «здогадкою» entry(m.draftPa) у кінці:
+// Раніше код екрана мав ланцюжок if-ів із «здогадкою» entry(m.draftPa) у кінці:
 // новий код із функцією (CONNECTOR_LONG) мовчки отримував тягу й показував
 // «патрубок 21 см …» замість 150 см. Тепер відповідність перевіряє тест.
 export const WARN_ARG = {

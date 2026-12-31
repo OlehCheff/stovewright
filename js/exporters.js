@@ -14,7 +14,8 @@ export async function exportSTL(scene, filename) {
   download(new Blob([text], { type: 'model/stl' }), filename);
 }
 
-function download(blob, filename) {
+// Віддати файл браузеру: ним користуються всі експорти.
+export function download(blob, filename) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);

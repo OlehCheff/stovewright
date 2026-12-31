@@ -24,6 +24,21 @@
 </script>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" integrity="sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ" crossorigin="anonymous">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js" integrity="sha384-qlO/ZugKPxAQUAvTlQoo0QECzxJIJySZmCF/DHdb2Xn/hHndFwX/vfUAC9Hbk6LP" crossorigin="anonymous">
+<!-- Власні модулі: браузер бере всі одразу, а не чекає, доки один покличе другий (на телефоні це до 0,5 с). Новий файл js/ дописати сюди. -->
+<link rel="modulepreload" href="./js/app.js"><link rel="modulepreload" href="./js/ui/air.js"><link rel="modulepreload" href="./js/ui/burn.js">
+<link rel="modulepreload" href="./js/ui/compare.js"><link rel="modulepreload" href="./js/ui/documents.js"><link rel="modulepreload" href="./js/ui/model.js">
+<link rel="modulepreload" href="./js/ui/notices.js"><link rel="modulepreload" href="./js/ui/panel.js"><link rel="modulepreload" href="./js/ui/phone.js">
+<link rel="modulepreload" href="./js/ui/results.js"><link rel="modulepreload" href="./js/ui/room-card.js"><link rel="modulepreload" href="./js/ui/scene.js">
+<link rel="modulepreload" href="./js/ui/state.js"><link rel="modulepreload" href="./js/ui/views.js"><link rel="modulepreload" href="./js/autodesign.js">
+<link rel="modulepreload" href="./js/bom-frame.js"><link rel="modulepreload" href="./js/bom.js"><link rel="modulepreload" href="./js/calibration.js">
+<link rel="modulepreload" href="./js/config.js"><link rel="modulepreload" href="./js/cutlayout.js"><link rel="modulepreload" href="./js/drawing.js">
+<link rel="modulepreload" href="./js/exporters.js"><link rel="modulepreload" href="./js/filenames.js"><link rel="modulepreload" href="./js/frame-geometry.js">
+<link rel="modulepreload" href="./js/html.js"><link rel="modulepreload" href="./js/i18n.js"><link rel="modulepreload" href="./js/journal.js">
+<link rel="modulepreload" href="./js/link.js"><link rel="modulepreload" href="./js/persist.js"><link rel="modulepreload" href="./js/physics-model.js">
+<link rel="modulepreload" href="./js/production.js"><link rel="modulepreload" href="./js/room.js"><link rel="modulepreload" href="./js/safety.js">
+<link rel="modulepreload" href="./js/sanitize.js"><link rel="modulepreload" href="./js/spec.js"><link rel="modulepreload" href="./js/stove-builder.js">
+<link rel="modulepreload" href="./js/stove-frame.js"><link rel="modulepreload" href="./js/temperatures.js"><link rel="modulepreload" href="./js/test-burn.js">
+<link rel="modulepreload" href="./js/thresholds.js"><link rel="modulepreload" href="./js/toast.js">
 </head>
 <body>
 <div id="canvas-container"><ul id="legend3d" hidden><li class="wood" data-i18n="phiPrimary">Повітря під дрова</li><li class="baffle" data-i18n="phiSecondary">Повітря бафля</li><li class="glass" data-i18n="phiWash">Повітря на скло</li><li class="gas" data-i18n="legendGas">Гарячі гази</li></ul></div>
@@ -49,21 +64,21 @@
     <h2 data-i18n="roomTitle">Яка піч потрібна?</h2>
     <div class="pair">
     <div class="row"><label for="roomPurpose" data-i18n="purpose">Призначення</label>
-      <select id="roomPurpose">
+      <select id="roomPurpose" data-path="room.purpose" data-then="numbers">
         <option value="sauna" data-i18n="purposeSauna">Сауна / баня</option>
         <option value="room" data-i18n="purposeRoom">Кімната / будинок</option>
         <option value="workshop" data-i18n="purposeWorkshop">Гараж / майстерня</option>
       </select></div>
     <div class="row"><label for="roomInputMode" data-i18n="inputMode">Спосіб розрахунку</label>
-      <select id="roomInputMode">
+      <select id="roomInputMode" data-path="room.inputMode" data-then="numbers">
         <option value="volume" data-i18n="modeVolume">Обʼєм (м³)</option>
         <option value="area" data-i18n="modeArea">Площа × стеля</option>
       </select></div>
     </div>
-    <div class="row" id="volumeRow"><label for="volumeM3" data-i18n="volume">Обʼєм приміщення</label><output id="volumeM3-v"></output><input type="range" id="volumeM3" min="3" max="500" step="1"></div>
+    <div class="row" id="volumeRow"><label for="volumeM3" data-i18n="volume">Обʼєм приміщення</label><output id="volumeM3-v"></output><input type="range" id="volumeM3" data-path="room.volumeM3" data-unit="unitM3" data-then="numbers" min="3" max="500" step="1"></div>
     <div class="pair">
-    <div class="row" id="areaRow"><label for="areaM2" data-i18n="area">Площа</label><output id="areaM2-v"></output><input type="range" id="areaM2" min="2" max="300" step="1"></div>
-    <div class="row" id="ceilingRow"><label for="ceilingM" data-i18n="ceiling">Висота стель</label><output id="ceilingM-v"></output><input type="range" id="ceilingM" min="2" max="5" step="0.1"></div>
+    <div class="row" id="areaRow"><label for="areaM2" data-i18n="area">Площа</label><output id="areaM2-v"></output><input type="range" id="areaM2" data-path="room.areaM2" data-unit="unitM2" data-then="numbers" min="2" max="300" step="1"></div>
+    <div class="row" id="ceilingRow"><label for="ceilingM" data-i18n="ceiling">Висота стель</label><output id="ceilingM-v"></output><input type="range" id="ceilingM" data-path="room.ceilingM" data-unit="unitM" data-then="numbers" min="2" max="5" step="0.1"></div>
     </div>
     <div id="roomResult" class="room-result"></div>
     <div id="roomAdvice" class="room-advice" role="status"></div>
@@ -98,9 +113,9 @@
     <div class="btns"><button id="applyPreset" class="green" data-i18n="applyPreset">Застосувати</button>
       <button id="redesignInternals" data-i18n="redesign">Перепроєктувати</button></div>
     <div class="row"><label data-i18n="baffleType" for="baffleType">Бафль</label>
-      <select id="baffleType"><option value="plate" data-i18n="baffleTypePlate">Пластина на кутниках</option><option value="frame" data-i18n="baffleTypeFrame">Рама з труби, повітря вниз</option></select></div>
+      <select id="baffleType" data-path="baffle.type" data-own><option value="plate" data-i18n="baffleTypePlate">Пластина на кутниках</option><option value="frame" data-i18n="baffleTypeFrame">Рама з труби, повітря вниз</option></select></div>
     <div class="row"><label data-i18n="doorType" for="doorType">Дверцята</label>
-      <select id="doorType"><option value="strip" data-i18n="doorTypeStrip">Рама із суцільного квадрата</option><option value="tube" data-i18n="doorTypeTube">Рама з труби</option></select></div>
+      <select id="doorType" data-path="door.type" data-own><option value="strip" data-i18n="doorTypeStrip">Рама із суцільного квадрата</option><option value="tube" data-i18n="doorTypeTube">Рама з труби</option></select></div>
     <div class="hint" data-i18n="newDesignHint">Рама з труби (бафль і дверцята) — конструкція прототипу WS-3. Її пораховано лише для корпусу 53×46×65 см і ще не перевірено в металі.</div>
     <div id="bomSummary" class="bom-summary"></div>
     <details><summary data-i18n="bomSpec">Матеріали: що купувати</summary><div class="body bom-spec" id="bomSpec"></div></details>
@@ -114,65 +129,65 @@
 
   <details><summary data-i18n="secMode">Режим роботи / вид</summary><div class="body">
     <div class="row"><label for="operationMode" data-i18n="lblMode">Режим</label><span id="modeHint"></span>
-      <select id="operationMode">
+      <select id="operationMode" data-path="operation.mode" data-own>
         <option value="start-up" data-i18n="modeStartUp">Розпал</option><option value="low" data-i18n="modeLow">Слабкий вогонь</option>
         <option value="medium" data-i18n="modeMedium">Середній вогонь</option><option value="high" data-i18n="modeHigh">Сильний вогонь</option>
         <option value="overnight" data-i18n="modeOvernight">На ніч</option>
       </select></div>
     <div class="row"><label for="viewMode" data-i18n="lblView">Вид</label>
-      <select id="viewMode" data-needs-3d>
+      <select id="viewMode" data-path="viewMode" data-then="view" data-needs-3d>
         <option value="3d" data-i18n="view3d">3D-модель</option><option value="drawing-front" data-i18n="viewFront">Спереду з розмірами</option>
         <option value="drawing-side" data-i18n="viewSide">Збоку з розмірами</option><option value="drawing-top" data-i18n="viewTop">Зверху з розмірами</option>
       </select></div>
-    <div class="row check"><input type="checkbox" id="showFirebrick" data-needs-3d><label for="showFirebrick" data-i18n="showFirebrick">Шамот</label></div>
-    <div class="row check"><input type="checkbox" id="showBaffle" data-needs-3d><label for="showBaffle" data-i18n="showBaffle">Бафль</label></div>
-    <div class="row check"><input type="checkbox" id="showAirChannels" data-needs-3d><label for="showAirChannels" data-i18n="showAirChannels">Повітряні канали</label></div>
-    <div class="row check"><input type="checkbox" id="showChimney" data-needs-3d><label for="showChimney" data-i18n="showChimney">Димохід</label></div>
-    <div class="row check"><input type="checkbox" id="showFlow" data-needs-3d><label for="showFlow" data-i18n="flowVisible">Показувати потоки</label></div>
-    <div class="row check"><input type="checkbox" id="showSection" data-needs-3d><label for="showSection" data-i18n="sectionView">Переріз (розріз)</label></div>
-    <div class="row check"><input type="checkbox" id="showThermal" data-needs-3d><label for="showThermal" data-i18n="thermalZones">Температурні зони (кольори — модельна оцінка)</label></div>
+    <div class="row check"><input type="checkbox" id="showFirebrick" data-path="visibility.firebrick" data-then="visibility" data-needs-3d><label for="showFirebrick" data-i18n="showFirebrick">Шамот</label></div>
+    <div class="row check"><input type="checkbox" id="showBaffle" data-path="visibility.baffle" data-then="visibility" data-needs-3d><label for="showBaffle" data-i18n="showBaffle">Бафль</label></div>
+    <div class="row check"><input type="checkbox" id="showAirChannels" data-path="visibility.airChannels" data-then="visibility" data-needs-3d><label for="showAirChannels" data-i18n="showAirChannels">Повітряні канали</label></div>
+    <div class="row check"><input type="checkbox" id="showChimney" data-path="visibility.chimney" data-then="visibility" data-needs-3d><label for="showChimney" data-i18n="showChimney">Димохід</label></div>
+    <div class="row check"><input type="checkbox" id="showFlow" data-path="flow.visible" data-then="visibility" data-needs-3d><label for="showFlow" data-i18n="flowVisible">Показувати потоки</label></div>
+    <div class="row check"><input type="checkbox" id="showSection" data-path="visibility.section" data-then="section" data-needs-3d><label for="showSection" data-i18n="sectionView">Переріз (розріз)</label></div>
+    <div class="row check"><input type="checkbox" id="showThermal" data-path="visibility.thermal" data-then="zones" data-needs-3d><label for="showThermal" data-i18n="thermalZones">Температурні зони (кольори — модельна оцінка)</label></div>
     <div class="hint" id="thermalZonesHint" data-i18n="thermalZonesHint" hidden>Колір зон — модельна оцінка, не вимір; шкала в кожної зони своя, тож однаковий колір не означає однакову температуру. Топка — T газу в зоні допалювання; над бафлем — T газу на виході бафля (проміжна оцінка); димохід — T газу за теплообмінними ходами печі, а не в самій трубі.</div>
-    <div class="row check"><input type="checkbox" id="showShields" data-needs-3d><label for="showShields" data-i18n="showShields">Теплові екрани</label></div>
-    <div class="row check"><input type="checkbox" id="showGrid" data-needs-3d checked><label for="showGrid" data-i18n="showGrid">Сітка / осі</label></div>
-    <div class="row check"><input type="checkbox" id="animateFlow" data-needs-3d><label for="animateFlow" data-i18n="flowAnimated">Анімувати потоки</label></div>
-    <div class="row check"><input type="checkbox" id="aeroFlow" data-needs-3d><label for="aeroFlow" data-i18n="flowAero">Аеродинаміка (рух повітря)</label></div>
-    <div class="row"><label for="explodeDistanceCm" data-i18n="explodeDist">Відстань між деталями</label><output id="explodeDistanceCm-v"></output><input type="range" id="explodeDistanceCm" data-needs-3d min="5" max="40" step="1"></div>
+    <div class="row check"><input type="checkbox" id="showShields" data-path="visibility.shields" data-needs-3d><label for="showShields" data-i18n="showShields">Теплові екрани</label></div>
+    <div class="row check"><input type="checkbox" id="showGrid" data-path="visibility.grid" data-then="grid" data-needs-3d checked><label for="showGrid" data-i18n="showGrid">Сітка / осі</label></div>
+    <div class="row check"><input type="checkbox" id="animateFlow" data-path="flow.animated" data-then="" data-needs-3d><label for="animateFlow" data-i18n="flowAnimated">Анімувати потоки</label></div>
+    <div class="row check"><input type="checkbox" id="aeroFlow" data-path="flow.aero" data-then="" data-needs-3d><label for="aeroFlow" data-i18n="flowAero">Аеродинаміка (рух повітря)</label></div>
+    <div class="row"><label for="explodeDistanceCm" data-i18n="explodeDist">Відстань між деталями</label><output id="explodeDistanceCm-v"></output><input type="range" id="explodeDistanceCm" data-path="explode.distanceCm" data-unit="unitCm" data-then="explode" data-needs-3d min="5" max="40" step="1"></div>
   </div></details>
 
   <details><summary data-i18n="secDims">Габарити</summary><div class="body">
-    <div class="row"><label for="widthCm" data-i18n="w">Ширина</label><output id="widthCm-v"></output><input type="range" id="widthCm" min="30" max="140" step="1"></div>
-    <div class="row"><label for="depthCm" data-i18n="d">Глибина</label><output id="depthCm-v"></output><input type="range" id="depthCm" min="30" max="120" step="1"></div>
-    <div class="row"><label for="heightCm" data-i18n="hBody">Висота корпусу</label><output id="heightCm-v"></output><input type="range" id="heightCm" min="40" max="180" step="1"></div>
-    <div class="row"><label for="legHeightCm" data-i18n="legs">Ніжки</label><output id="legHeightCm-v"></output><input type="range" id="legHeightCm" min="0" max="40" step="1"></div>
+    <div class="row"><label for="widthCm" data-i18n="w">Ширина</label><output id="widthCm-v"></output><input type="range" id="widthCm" data-path="dimensions.widthCm" data-unit="unitCm" data-redesign min="30" max="140" step="1"></div>
+    <div class="row"><label for="depthCm" data-i18n="d">Глибина</label><output id="depthCm-v"></output><input type="range" id="depthCm" data-path="dimensions.depthCm" data-unit="unitCm" data-redesign min="30" max="120" step="1"></div>
+    <div class="row"><label for="heightCm" data-i18n="hBody">Висота корпусу</label><output id="heightCm-v"></output><input type="range" id="heightCm" data-path="dimensions.heightCm" data-unit="unitCm" data-redesign min="40" max="180" step="1"></div>
+    <div class="row"><label for="legHeightCm" data-i18n="legs">Ніжки</label><output id="legHeightCm-v"></output><input type="range" id="legHeightCm" data-path="dimensions.legHeightCm" data-unit="unitCm" data-redesign min="0" max="40" step="1"></div>
     <p class="hint" data-i18n="subtitle">1 од. = 1 см · внутрішня геометрія підбирається автоматично під макс. ККД · мінімум 30 см</p>
     <div id="autoSummary" class="auto-summary"></div>
   </div></details>
 
   <details><summary data-i18n="secMat">Матеріали / кольори</summary><div class="body">
-    <div class="row"><label for="steelThicknessMm" data-i18n="steel">Сталь</label><output id="steelThicknessMm-v"></output><input type="range" id="steelThicknessMm" min="3" max="8" step="1"></div>
-    <div class="row"><label for="firebrickThicknessCm" data-i18n="brickT">Шамот</label><output id="firebrickThicknessCm-v"></output><input type="range" id="firebrickThicknessCm" min="2" max="8" step="0.5"></div>
-    <div class="row"><label for="steelColor" data-i18n="steelColor">Колір сталі</label><output id="steelColor-v"></output><input type="color" id="steelColor"></div>
-    <div class="row"><label for="brickColor" data-i18n="brickColor">Колір шамоту</label><output id="brickColor-v"></output><input type="color" id="brickColor"></div>
-    <div class="row"><label for="glassColor" data-i18n="glass">Скло</label><output id="glassColor-v"></output><input type="color" id="glassColor"></div>
-    <div class="row"><label for="floorColor" data-i18n="floor">Підлога</label><output id="floorColor-v"></output><input type="color" id="floorColor"></div>
-    <div class="row"><label for="handleColor" data-i18n="handleColor">Колір ручки дверцят</label><output id="handleColor-v"></output><input type="color" id="handleColor"></div>
-    <div class="row"><label for="steelRoughness" data-i18n="steelRough">Матовість сталі</label><output id="steelRoughness-v"></output><input type="range" id="steelRoughness" min="0.1" max="0.9" step="0.02"></div>
-    <div class="row"><label for="steelMetalness" data-i18n="steelMetal">Металевий блиск</label><output id="steelMetalness-v"></output><input type="range" id="steelMetalness" min="0" max="1" step="0.02"></div>
+    <div class="row"><label for="steelThicknessMm" data-i18n="steel">Сталь</label><output id="steelThicknessMm-v"></output><input type="range" id="steelThicknessMm" data-path="materials.steelThicknessMm" data-unit="unitMm" data-redesign min="3" max="8" step="1"></div>
+    <div class="row"><label for="firebrickThicknessCm" data-i18n="brickT">Шамот</label><output id="firebrickThicknessCm-v"></output><input type="range" id="firebrickThicknessCm" data-path="materials.firebrickThicknessCm" data-unit="unitCm" data-redesign min="2" max="8" step="0.5"></div>
+    <div class="row"><label for="steelColor" data-i18n="steelColor">Колір сталі</label><output id="steelColor-v"></output><input type="color" id="steelColor" data-path="colors.steel" data-then="stove-soon"></div>
+    <div class="row"><label for="brickColor" data-i18n="brickColor">Колір шамоту</label><output id="brickColor-v"></output><input type="color" id="brickColor" data-path="colors.brick" data-then="stove-soon"></div>
+    <div class="row"><label for="glassColor" data-i18n="glass">Скло</label><output id="glassColor-v"></output><input type="color" id="glassColor" data-path="colors.glass" data-then="stove-soon"></div>
+    <div class="row"><label for="floorColor" data-i18n="floor">Підлога</label><output id="floorColor-v"></output><input type="color" id="floorColor" data-path="colors.floor" data-then="stove-soon"></div>
+    <div class="row"><label for="handleColor" data-i18n="handleColor">Колір ручки дверцят</label><output id="handleColor-v"></output><input type="color" id="handleColor" data-path="colors.handle" data-then="stove-soon"></div>
+    <div class="row"><label for="steelRoughness" data-i18n="steelRough">Матовість сталі</label><output id="steelRoughness-v"></output><input type="range" id="steelRoughness" data-path="colors.steelRoughness" data-then="stove-soon" min="0.1" max="0.9" step="0.02"></div>
+    <div class="row"><label for="steelMetalness" data-i18n="steelMetal">Металевий блиск</label><output id="steelMetalness-v"></output><input type="range" id="steelMetalness" data-path="colors.steelMetalness" data-then="stove-soon" min="0" max="1" step="0.02"></div>
   </div></details>
 
   <details><summary data-i18n="secChimney">Димохід / дверцята</summary><div class="body">
-    <div class="row"><label for="doorWidthCm" data-i18n="doorW">Ширина дверцят</label><output id="doorWidthCm-v"></output><input type="range" id="doorWidthCm" min="20" max="70" step="1"></div>
-    <div class="row"><label for="doorHeightCm" data-i18n="doorH">Висота дверцят</label><output id="doorHeightCm-v"></output><input type="range" id="doorHeightCm" min="20" max="70" step="1"></div>
-    <div class="row"><label for="doorHingeSide" data-i18n="doorHinge">Петля дверцят</label><select id="doorHingeSide"><option value="left" data-i18n="hingeLeft">Ліва сторона</option><option value="right" data-i18n="hingeRight">Права сторона</option></select></div>
-    <div class="row check"><input type="checkbox" id="doorGlass"><label for="doorGlass" data-i18n="doorGlass">Скло у дверцятах</label></div>
+    <div class="row"><label for="doorWidthCm" data-i18n="doorW">Ширина дверцят</label><output id="doorWidthCm-v"></output><input type="range" id="doorWidthCm" data-path="door.widthCm door.preferredWidthCm" data-unit="unitCm" data-redesign min="20" max="70" step="1"></div>
+    <div class="row"><label for="doorHeightCm" data-i18n="doorH">Висота дверцят</label><output id="doorHeightCm-v"></output><input type="range" id="doorHeightCm" data-path="door.heightCm door.preferredHeightCm" data-unit="unitCm" data-redesign min="20" max="70" step="1"></div>
+    <div class="row"><label for="doorHingeSide" data-i18n="doorHinge">Петля дверцят</label><select id="doorHingeSide" data-path="door.hingeSide" data-then="stove"><option value="left" data-i18n="hingeLeft">Ліва сторона</option><option value="right" data-i18n="hingeRight">Права сторона</option></select></div>
+    <div class="row check"><input type="checkbox" id="doorGlass" data-path="door.glass"><label for="doorGlass" data-i18n="doorGlass">Скло у дверцятах</label></div>
     <div class="hint" data-i18n="doorGlassHint">Без скла повітря на скло не потрібне, тож щілини для нього немає. Замість скла — суцільна сталева панель.</div>
   </div></details>
 
   <details><summary data-i18n="secPhiTuner">Повітря для горіння</summary><div class="body" id="phiTuner">
     <div class="hint" data-i18n="airModeHint">Режим сам ставить ці повзунки. Міняйте їх, лише якщо треба точніше.</div>
-    <div class="row"><label for="primaryAirOpenPct" data-i18n="phiPrimary">Повітря під дрова</label><output id="primaryAirOpenPct-v"></output><input type="range" id="primaryAirOpenPct" min="10" max="95" step="1"><div class="row-hint" data-i18n="phiPrimaryHint">Більше: сильніше горить</div></div>
-    <div class="row"><label for="operationSecondaryAirPct" data-i18n="phiSecondary">Повітря бафля</label><output id="operationSecondaryAirPct-v"></output><input type="range" id="operationSecondaryAirPct" min="10" max="95" step="1"><div class="row-hint" data-i18n="phiSecondaryHint">Допалює дим</div></div>
-    <div class="row"><label for="airWashIntakePct" data-i18n="phiWash">Повітря на скло</label><output id="airWashIntakePct-v"></output><input type="range" id="airWashIntakePct" min="0" max="100" step="1"><div class="row-hint" data-i18n="phiWashHint">Скло менше коптиться</div></div>
+    <div class="row"><label for="primaryAirOpenPct" data-i18n="phiPrimary">Повітря під дрова</label><output id="primaryAirOpenPct-v"></output><input type="range" id="primaryAirOpenPct" data-path="primaryAir.openPct" data-unit="%" min="10" max="95" step="1"><div class="row-hint" data-i18n="phiPrimaryHint">Більше: сильніше горить</div></div>
+    <div class="row"><label for="operationSecondaryAirPct" data-i18n="phiSecondary">Повітря бафля</label><output id="operationSecondaryAirPct-v"></output><input type="range" id="operationSecondaryAirPct" data-path="operation.secondaryAirPct" data-unit="%" min="10" max="95" step="1"><div class="row-hint" data-i18n="phiSecondaryHint">Допалює дим</div></div>
+    <div class="row"><label for="airWashIntakePct" data-i18n="phiWash">Повітря на скло</label><output id="airWashIntakePct-v"></output><input type="range" id="airWashIntakePct" data-path="airWash.intakePct" data-unit="%" min="0" max="100" step="1"><div class="row-hint" data-i18n="phiWashHint">Скло менше коптиться</div></div>
     <div class="phi-gauge" aria-hidden="true"><div class="phi-scale"><span data-i18n="airLow">мало</span><span data-i18n="airGood">добре</span><span data-i18n="airHigh">забагато</span></div>
       <div class="phi-track"><div class="phi-band"></div><div class="phi-marker" id="phiMarker"></div></div></div>
     <div class="phi-status" id="phiStatus" role="status"></div>
@@ -181,25 +196,25 @@
   </div></details>
 
   <details><summary data-i18n="secCombustion">Димохід / горіння</summary><div class="body">
-    <div class="row"><label for="chimneyTotalHeightM" data-i18n="flueHeight">Висота димоходу (повна)</label><output id="chimneyTotalHeightM-v"></output><input type="range" id="chimneyTotalHeightM" min="2" max="12" step="0.5"></div>
-    <div class="row"><label for="chimneyBends" data-i18n="flueBends">Вигинів димоходу</label><output id="chimneyBends-v"></output><input type="range" id="chimneyBends" min="0" max="4" step="1"></div>
+    <div class="row"><label for="chimneyTotalHeightM" data-i18n="flueHeight">Висота димоходу (повна)</label><output id="chimneyTotalHeightM-v"></output><input type="range" id="chimneyTotalHeightM" data-path="chimney.totalHeightM" data-unit="unitM" min="2" max="12" step="0.5"></div>
+    <div class="row"><label for="chimneyBends" data-i18n="flueBends">Вигинів димоходу</label><output id="chimneyBends-v"></output><input type="range" id="chimneyBends" data-path="chimney.bends" min="0" max="4" step="1"></div>
     <div class="row"><label for="chimneyOutlet" data-i18n="flueOutlet">Вихід труби</label>
-      <select id="chimneyOutlet">
+      <select id="chimneyOutlet" data-path="chimney.outlet" data-own>
         <option value="top" data-i18n="outletTop">Верхній (прямий підйом)</option>
         <option value="rear" data-i18n="outletRear">Задній (коліно / трійник)</option>
       </select></div>
     <div class="row"><label for="chimneyRoute" data-i18n="flueRoute">Куди йде димохід</label>
-      <select id="chimneyRoute">
+      <select id="chimneyRoute" data-path="chimney.route" data-own>
         <option value="up" data-i18n="routeUp">Над піччю (через стелю)</option>
         <option value="wall" data-i18n="routeWall">У стінний димохід позаду</option>
       </select></div>
-    <div class="row" id="connectorRow"><label for="chimneyConnectorLengthCm" data-i18n="connectorLength">Горизонтальний патрубок</label><output id="chimneyConnectorLengthCm-v"></output><input type="range" id="chimneyConnectorLengthCm" min="15" max="150" step="5"></div>
+    <div class="row" id="connectorRow"><label for="chimneyConnectorLengthCm" data-i18n="connectorLength">Горизонтальний патрубок</label><output id="chimneyConnectorLengthCm-v"></output><input type="range" id="chimneyConnectorLengthCm" data-path="chimney.connectorLengthCm" data-unit="unitCm" min="15" max="150" step="5"></div>
     <div class="hint" id="outletVerdict"></div>
-    <div class="row check"><input type="checkbox" id="washAsSecondary"><label for="washAsSecondary" data-i18n="washAsSecondary">Повітря на скло теж допалює дим</label></div>
-    <div class="row check"><input type="checkbox" id="bottomIntake"><label for="bottomIntake" data-i18n="bottomIntake">Нижній вхід повітря бафля (повзун спереду)</label></div>
-    <div class="row check"><input type="checkbox" id="tertiaryEnabled"><label for="tertiaryEnabled" data-i18n="tertiaryEnabled">Третинне повітря</label></div>
-    <div class="row"><label for="tertiaryHoleCount" data-i18n="tertiaryHoles">Отворів третинного повітря</label><output id="tertiaryHoleCount-v"></output><input type="range" id="tertiaryHoleCount" min="2" max="30" step="1"></div>
-    <div class="row check"><input type="checkbox" id="catalystEnabled"><label for="catalystEnabled" data-i18n="catalystEnabled">Каталізатор (стільник)</label></div>
+    <div class="row check"><input type="checkbox" id="washAsSecondary" data-path="combustion.washAsSecondary" data-then="numbers"><label for="washAsSecondary" data-i18n="washAsSecondary">Повітря на скло теж допалює дим</label></div>
+    <div class="row check"><input type="checkbox" id="bottomIntake" data-path="secondaryAir.bottomIntake"><label for="bottomIntake" data-i18n="bottomIntake">Нижній вхід повітря бафля (повзун спереду)</label></div>
+    <div class="row check"><input type="checkbox" id="tertiaryEnabled" data-path="combustion.tertiary.enabled"><label for="tertiaryEnabled" data-i18n="tertiaryEnabled">Третинне повітря</label></div>
+    <div class="row"><label for="tertiaryHoleCount" data-i18n="tertiaryHoles">Отворів третинного повітря</label><output id="tertiaryHoleCount-v"></output><input type="range" id="tertiaryHoleCount" data-path="combustion.tertiary.holeCount" min="2" max="30" step="1"></div>
+    <div class="row check"><input type="checkbox" id="catalystEnabled" data-path="combustion.catalyst.enabled"><label for="catalystEnabled" data-i18n="catalystEnabled">Каталізатор (стільник)</label></div>
     <div class="hint" data-i18n="catalystLightoff">Поріг займання каталізатора — фіксована оцінка (не регулюється): температура зони горіння в моделі завжди вища за нього, тож на результат він не впливає</div>
   </div></details>
 
@@ -220,7 +235,7 @@
       <div><span data-i18n="roomPipeGain">Тепло патрубка в кімнату</span><b id="m-room-pipe">—</b></div>
     </div>
     <!-- Усі температури блоку разом (реєстр: js/temperatures.js): T повітря після підігріву й T газу вздовж його шляху.
-         Кожен підпис називає роль, місце в тракті й джерело («модельна оцінка»); значення ставить renderPhysics із реєстру. -->
+         Кожен підпис називає роль, місце в тракті й джерело («модельна оцінка»); значення ставить js/ui/results.js із реєстру. -->
     <div class="flow-grid temps">
       <div><span data-i18n="secondaryPreheat">T повітря бафля після підігріву — модельна оцінка</span><b id="m-secondary-preheat">—</b></div>
       <div><span data-i18n="airwashPreheat">T повітря на скло після підігріву — модельна оцінка</span><b id="m-airwash-preheat">—</b></div>
@@ -234,20 +249,20 @@
   </div></details>
 
   <details><summary data-i18n="secTest">Тестове горіння</summary><div class="body" id="testBurn">
-    <div class="row"><label for="woodSpecies" data-i18n="woodSpecies">Порода дров</label><select id="woodSpecies"><option value="birch" data-i18n="spBirch">Береза</option><option value="oak" data-i18n="spOak">Дуб</option><option value="pine" data-i18n="spPine">Сосна</option><option value="spruce" data-i18n="spSpruce">Ялина</option><option value="alder" data-i18n="spAlder">Вільха</option></select></div>
-    <div class="row"><label for="woodMoisturePct" data-i18n="moisture">Вологість дров (вся модель)</label><output id="woodMoisturePct-v"></output><input type="range" id="woodMoisturePct" min="8" max="35" step="1"></div>
+    <div class="row"><label for="woodSpecies" data-i18n="woodSpecies">Порода дров</label><select id="woodSpecies" data-path="testBurn.woodSpecies" data-then="numbers"><option value="birch" data-i18n="spBirch">Береза</option><option value="oak" data-i18n="spOak">Дуб</option><option value="pine" data-i18n="spPine">Сосна</option><option value="spruce" data-i18n="spSpruce">Ялина</option><option value="alder" data-i18n="spAlder">Вільха</option></select></div>
+    <div class="row"><label for="woodMoisturePct" data-i18n="moisture">Вологість дров (вся модель)</label><output id="woodMoisturePct-v"></output><input type="range" id="woodMoisturePct" data-path="testBurn.woodMoisturePct" data-unit="%" data-then="numbers" min="8" max="35" step="1"></div>
     <div class="hint" data-i18n="moistureHint">Вологість дров — параметр усієї моделі, не лише тестового горіння: вона змінює ККД, потужність, температуру допалювання, час горіння і попередження в усіх показниках. Модель не переносить вологість на ризик креозоту: у реальності вологі дрова креозоту додають.</div>
-    <div class="row"><label for="loadMode" data-i18n="load">Маса закладки</label><select id="loadMode"><option value="auto" data-i18n="loadAuto">Авто від топки</option><option value="manual" data-i18n="loadManual">Ручне значення</option></select></div>
-    <div class="row"><label for="loadKg" data-i18n="load">Маса закладки</label><output id="loadKg-v"></output><input type="range" id="loadKg" min="1" max="30" step="0.5"></div>
+    <div class="row"><label for="loadMode" data-i18n="load">Маса закладки</label><select id="loadMode" data-path="testBurn.loadMode" data-then="burn"><option value="auto" data-i18n="loadAuto">Авто від топки</option><option value="manual" data-i18n="loadManual">Ручне значення</option></select></div>
+    <div class="row"><label for="loadKg" data-i18n="load">Маса закладки</label><output id="loadKg-v"></output><input type="range" id="loadKg" data-path="testBurn.loadKg" data-unit="unitKg" data-then="burn" min="1" max="30" step="0.5"></div>
     <div id="loadRecommendation" class="sub"></div>
-    <div class="row"><label for="measuredBurnHours" data-i18n="measuredBurn">Фактичне горіння</label><output id="measuredBurnHours-v"></output><input type="range" id="measuredBurnHours" min="0.1" max="30" step="0.1"></div>
-    <div class="row"><label for="measuredUsefulHeatKwh" data-i18n="usefulHeat">Виміряне корисне тепло</label><output id="measuredUsefulHeatKwh-v"></output><input type="range" id="measuredUsefulHeatKwh" min="0" max="100" step="0.1"></div>
-    <div class="row"><label for="flueTempC" data-i18n="flueTemp">T димоходу — ваш вимір, у модель не входить</label><output id="flueTempC-v"></output><input type="range" id="flueTempC" min="20" max="800" step="5"></div>
-    <div class="row"><label for="stoveTopTempC" data-i18n="stoveTemp">T верху печі — ваш вимір, у модель не входить</label><output id="stoveTopTempC-v"></output><input type="range" id="stoveTopTempC" min="20" max="1000" step="5"></div>
-    <div class="row"><label for="glassTempC" data-i18n="glassTemp">T скла — ваш вимір, у модель не входить</label><output id="glassTempC-v"></output><input type="range" id="glassTempC" min="20" max="600" step="5"></div>
+    <div class="row"><label for="measuredBurnHours" data-i18n="measuredBurn">Фактичне горіння</label><output id="measuredBurnHours-v"></output><input type="range" id="measuredBurnHours" data-path="testBurn.measuredBurnHours" data-unit="unitH" data-then="burn" min="0.1" max="30" step="0.1"></div>
+    <div class="row"><label for="measuredUsefulHeatKwh" data-i18n="usefulHeat">Виміряне корисне тепло</label><output id="measuredUsefulHeatKwh-v"></output><input type="range" id="measuredUsefulHeatKwh" data-path="testBurn.measuredUsefulHeatKwh" data-unit="unitKwh" data-then="burn" min="0" max="100" step="0.1"></div>
+    <div class="row"><label for="flueTempC" data-i18n="flueTemp">T димоходу — ваш вимір, у модель не входить</label><output id="flueTempC-v"></output><input type="range" id="flueTempC" data-path="testBurn.flueTempC" data-unit="°C" data-then="burn" min="20" max="800" step="5"></div>
+    <div class="row"><label for="stoveTopTempC" data-i18n="stoveTemp">T верху печі — ваш вимір, у модель не входить</label><output id="stoveTopTempC-v"></output><input type="range" id="stoveTopTempC" data-path="testBurn.stoveTopTempC" data-unit="°C" data-then="burn" min="20" max="1000" step="5"></div>
+    <div class="row"><label for="glassTempC" data-i18n="glassTemp">T скла — ваш вимір, у модель не входить</label><output id="glassTempC-v"></output><input type="range" id="glassTempC" data-path="testBurn.glassTempC" data-unit="°C" data-then="burn" min="20" max="600" step="5"></div>
     <div class="hint" data-i18n="tbRefTempsHint">Три температури вище — ваші власні виміри для довідки: у розрахунок моделі й у CSV журналу вони не входять (лише зберігаються разом із налаштуваннями печі). Використовується тільки перевірка «скло не гарячіше за верх». Початкові значення слайдерів — лише приклад: введіть власні виміри. Модельні температури — окремо, у блоці «Для фахівця».</div>
-    <div class="row"><label for="smokeOpacityPct" data-i18n="smokeOpacity">Видимість диму (3D)</label><output id="smokeOpacityPct-v"></output><input type="range" id="smokeOpacityPct" min="0" max="100" step="1"><div class="hint" data-i18n="smokeHint">Лише 3D-візуалізація: видимість диму в моделі (0% — дим вимкнено, 100% — густий). На розрахунок не впливає, це не лабораторний вимір пилу чи чадного газу.</div></div>
-    <div class="row check"><input type="checkbox" id="excludeStartUp"><label for="excludeStartUp" data-i18n="calExcludeStartUp">Не калібрувати за розпалом (перехідний процес)</label></div>
+    <div class="row"><label for="smokeOpacityPct" data-i18n="smokeOpacity">Видимість диму (3D)</label><output id="smokeOpacityPct-v"></output><input type="range" id="smokeOpacityPct" data-path="testBurn.smokeOpacityPct" data-unit="%" data-then="burn" min="0" max="100" step="1"><div class="hint" data-i18n="smokeHint">Лише 3D-візуалізація: видимість диму в моделі (0% — дим вимкнено, 100% — густий). На розрахунок не впливає, це не лабораторний вимір пилу чи чадного газу.</div></div>
+    <div class="row check"><input type="checkbox" id="excludeStartUp" data-path="calibration.excludeStartUp" data-then="journal"><label for="excludeStartUp" data-i18n="calExcludeStartUp">Не калібрувати за розпалом (перехідний процес)</label></div>
     <div class="hint" data-i18n="calStartUpHint">Розпал — перехідний процес: модель його не описує, тому за замовчуванням його записи не входять у калібрування.</div>
     <div class="btns"><button id="saveTestBurn" class="green" data-i18n="saveTest">Зберегти тест</button></div>
     <div id="testBurnResult" class="test-result"></div>
@@ -260,9 +275,9 @@
   </div></details>
 
   <details><summary data-i18n="secCam">Камера</summary><div class="body">
-    <div class="row"><label for="cameraFov" data-i18n="fov">Кут огляду</label><output id="cameraFov-v"></output><input type="range" id="cameraFov" data-needs-3d min="35" max="85" step="1"></div>
-    <div class="row"><label for="cameraDistance" data-i18n="dist">Дистанція</label><output id="cameraDistance-v"></output><input type="range" id="cameraDistance" data-needs-3d min="140" max="500" step="5"></div>
-    <div class="row"><label for="cameraTargetYCm" data-i18n="focusY">Висота погляду</label><output id="cameraTargetYCm-v"></output><input type="range" id="cameraTargetYCm" data-needs-3d min="20" max="180" step="1"></div>
+    <div class="row"><label for="cameraFov" data-i18n="fov">Кут огляду</label><output id="cameraFov-v"></output><input type="range" id="cameraFov" data-path="camera.fov" data-unit="°" data-then="camera" data-needs-3d min="35" max="85" step="1"></div>
+    <div class="row"><label for="cameraDistance" data-i18n="dist">Дистанція</label><output id="cameraDistance-v"></output><input type="range" id="cameraDistance" data-path="camera.distance" data-unit="unitCm" data-then="camera" data-needs-3d min="140" max="500" step="5"></div>
+    <div class="row"><label for="cameraTargetYCm" data-i18n="focusY">Висота погляду</label><output id="cameraTargetYCm-v"></output><input type="range" id="cameraTargetYCm" data-path="camera.targetY" data-unit="unitCm" data-then="focus" data-needs-3d min="20" max="180" step="1"></div>
   </div></details>
 
   <div class="btns">

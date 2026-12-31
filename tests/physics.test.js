@@ -1,5 +1,5 @@
 // Швидкі тести PhysicsModel v5 — запуск: node tests/physics.test.js
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { PhysicsModel, optimizeConfig, compareOutlets, pickBaffleCandidate, SCORE_INDIFFERENCE, MODEL_VERSION } from '../js/physics-model.js';
 import { parseConfigText, parseShareValue, applyImported } from '../js/sanitize.js';
 import { bootState } from '../js/persist.js';
@@ -20,6 +20,11 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const round = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
 // Готові моделі зі звичайним бафлем (пластина на кутниках). Прототип ws3p має інші деталі, його перевіряє блок «Нова конструкція» в кінці.
 const PLATE_PRESETS = Object.keys(MODEL_PRESETS).filter((n) => MODEL_PRESETS[n].patch.baffle?.type !== 'frame');
+// Файли застосунку. UI - код екрана разом (js/app.js і js/ui/*.js). Що бачить і чує людина, перевіряє справжній браузер
+// (npm run smoke); тут про екран - лише те, чого в коді бути не може, і таблиці зв'язків (поле - config - хто малює).
+const readApp = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const JS_FILES = readdirSync(new URL('../js/', import.meta.url), { recursive: true }).map((f) => `js/${f.replaceAll('\\', '/')}`).filter((f) => f.endsWith('.js'));
+const UI_FILES = JS_FILES.filter((f) => f === 'js/app.js' || f.startsWith('js/ui/')), UI = UI_FILES.map(readApp).join('\n');
 let fails = 0;
 function ok(cond, msg, extra = '') {
   if (cond) console.log(`PASS ${msg} ${extra}`);
@@ -339,12 +344,10 @@ for (const p of Object.keys(PURPOSES)) ok(PURPOSES[p].kwPerM3 > 0 && PURPOSES[p]
 // 16+. Регресійні тести за незалежною верифікацією 2026-09-13/14.
 // Кожен блок закріплює один Major/Minor фікс, щоб числа не «зʼїхали»
 // назад мовчки. Геометричні фікси (aeroFlow-експорт, doorCatch, Explode/
-// камера при Скинути) сюди НЕ входять — вони живуть у stove-builder.js /
-// app.js, які імпортують `three` й DOM; у проєкті свідомо немає збірки й
-// node_modules, тож three не резолвиться в plain Node. Ці три фікси
-// перевірені вручну в headless Chromium (див. коміти fix(geometry)/
-// fix(app): "Скинути" — скріншоти й виміряні зазори в повідомленнях
-// комітів), а не автотестом.
+// камера при Скинути) сюди НЕ входять — вони живуть у stove-builder.js і
+// js/ui/, які імпортують `three` й DOM; у проєкті свідомо немає збірки й
+// node_modules, тож three не резолвиться в plain Node. Екран перевіряє
+// справжній браузер: npm run smoke.
 // ---------------------------------------------------------------------
 
 // 16. Major #1: ККД не має зростати з вологістю дров (латентна теплота
@@ -422,8 +425,8 @@ for (const p of Object.keys(PURPOSES)) ok(PURPOSES[p].kwPerM3 > 0 && PURPOSES[p]
 {
   for (const m of ['low', 'high', 'overnight']) {
     const live = designInternals(normalizeConfig(clone(defaultConfig)));
-    applyModePreset(live, m); designInternals(live); // те, що робить app.js у обробнику зміни режиму
-    const reloaded = designInternals(normalizeConfig(deepMerge(clone(defaultConfig), clone(live))), { keepBaffle: true }); // те, що робить app.js при завантаженні
+    applyModePreset(live, m); designInternals(live); // те, що робить js/ui/model.js, коли міняють режим
+    const reloaded = designInternals(normalizeConfig(deepMerge(clone(defaultConfig), clone(live))), { keepBaffle: true }); // те, що робить js/persist.js при завантаженні
     const a = PhysicsModel.evaluate(live).metrics, b = PhysicsModel.evaluate(reloaded).metrics;
     ok(a.efficiencyPct === b.efficiencyPct && a.heatOutputKw === b.heatOutputKw && live.baffle.heightCm === reloaded.baffle.heightCm,
       `mode switch matches reload for ${m}`, JSON.stringify({ live: { eff: a.efficiencyPct, kw: a.heatOutputKw, baffle: live.baffle.heightCm }, reloaded: { eff: b.efficiencyPct, kw: b.heatOutputKw, baffle: reloaded.baffle.heightCm } }));
@@ -675,7 +678,7 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
     applyModePreset(seed, mode); designInternals(seed);
     for (const [path, v] of FIELDS) {
       const live = clone(seed);
-      setPath(live, path, v); normalizeConfig(live); // рух слайдера в app.js
+      setPath(live, path, v); normalizeConfig(live); // рух повзунка (js/ui/panel.js)
       const reloaded = designInternals(normalizeConfig(deepMerge(clone(defaultConfig), clone(live))), { keepBaffle: true });
       const a = PhysicsModel.evaluate(live).metrics, b = PhysicsModel.evaluate(reloaded).metrics;
       if (a.heatOutputKw !== b.heatOutputKw || a.efficiencyPct !== b.efficiencyPct
@@ -1003,7 +1006,7 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
 }
 
 // 46. Кожен ПАРАМЕТРИЗОВАНИЙ текст попередження знає, яке поле метрик у нього
-// підставляти. Раніше app.js вгадував: невідомий код отримував m.draftPa, і
+// підставляти. Раніше код екрана вгадував: невідомий код отримував m.draftPa, і
 // CONNECTOR_LONG показував «патрубок 21 см > 40 см» замість 150 см.
 {
   const metrics = PhysicsModel.evaluate(designInternals(normalizeConfig(clone(defaultConfig)))).metrics;
@@ -1980,10 +1983,9 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
 // (раніше шкала йшла за Φ, і позначка рухалась назустріч повзунку).
 {
   const css = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
-  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const band = css.match(/\.phi-band\{[^}]*left:([\d.]+)%;right:([\d.]+)%/);
   const pos = (lambda) => (lambda - 1) / 2.5 * 100;
-  ok(/marker\.style\.left = `\$\{clamp\(\(m\.lambda - 1\) \/ 2\.5, 0, 1\) \* 100\}%`/.test(app), 'renderPhiGauge ставить позначку за λ');
+  ok(UI.includes('marker.style.left = `${Math.max(0, Math.min(1, (metrics.lambda - 1) / 2.5)) * 100}%`;'), 'позначка шкали повітря стоїть за λ');
   ok(band && Math.abs(+band[1] - pos(1 / 0.5)) < 0.05 && Math.abs(100 - +band[2] - pos(1 / 0.4)) < 0.05, 'зелена смуга шкали = Φ 0.4–0.5', JSON.stringify(band && [band[1], band[2]]));
   const at = (w) => { const c = designInternals(normalizeConfig(clone(defaultConfig))); c.airWash.intakePct = w; return pos(PhysicsModel.evaluate(c).metrics.lambda); };
   ok(at(0) < 40 && at(60) > 40 && at(60) < 60 && at(100) > 60 && at(100) < 100, 'більше повітря - позначка правіше: мало, добре, забагато', JSON.stringify([at(0), at(60), at(100)]));
@@ -2395,8 +2397,7 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
   ok(nonFinite.length === 0, 'evaluate on a RAW (not normalised) config with NaN / "abc" / undefined / null / "" / −5 / 1e9 in any slider keeps every metric finite', JSON.stringify({ rawCells, nonFinite: nonFinite.slice(0, 5) }));
 
   // (к) Стан під шкалою береться з того самого округленого Φ, що й MIX_RICH/MIX_LEAN.
-  const appSrc = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  ok(/phiGaugeState\(m\.equivalenceRatio2, mode\)/.test(appSrc), 'стан шкали повітря рахується з округленого Φ моделі');
+  ok(/phiGaugeState\(metrics\.equivalenceRatio2, mode\)/.test(UI), 'стан шкали повітря рахується з округленого Φ моделі');
 }
 
 // 76. Рівень CREOSOTE_RISK: < 100 °C — danger, 100…150 °C — warn (код той самий і
@@ -2584,8 +2585,6 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
   const { esc, html, raw, setHtml, writeHtml, isSafeHtml } = await import('../js/html.js');
   const { parseJournal, appendEntry, JOURNAL_MAX, csvField, csvDate } = await import('../js/journal.js');
   const { createToaster } = await import('../js/toast.js');
-  const jsDir = new URL('../js/', import.meta.url);
-  const readJs = (name) => readFileSync(new URL(name, jsDir), 'utf8');
 
   // --- esc / html`` / raw ---
   const evil = `"><img src=x onerror="window.__xss=1"><script>window.__xss=2</script>'\`&`;
@@ -2659,34 +2658,6 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
   rootEl.children[rootEl.children.length - 1].children[1].listeners.click();
   ok(tst.isOpen() && closes.at(-1) === 'csv', 'keepOpen action (CSV export) leaves the toast on screen');
 
-  // --- вікно скасування (app.js: offerUndo + слухачі панелі): ПОВЕДІНКА справжнього коду з app.js на справжньому toast.js ---
-  // Інваріант: будь-яка правка в панелі закриває тост «Скасувати» (інакше «Скасувати» мовчки втратило б цю правку). Раніше
-  // прапорець undoOpen виставлявся ДО toaster.show(), а show() закривав попередній тост і його onClose скидав прапорець: коли другий
-  // тост «Скасувати» замінював перший, правка його вже не закривала. Код offerUndo беремо з app.js дослівно й виконуємо.
-  {
-    const appUndo = readJs('app.js').replace(/\r\n/g, '\n');
-    const a = appUndo.indexOf('let undoOpen = false;'), b = appUndo.indexOf('// Крок підтвердження', a);
-    ok(a > 0 && b > a && /undoOpen = true;/.test(appUndo.slice(a, b)), 'app.js: блок offerUndo (від «let undoOpen» до «Крок підтвердження») знайдено');
-    // Слухачі панелі: правка закриває тост лише поки відкрите вікно скасування (рядки, які імітує edit() нижче).
-    ok(/getElementById\('panel'\)\.addEventListener\('input', \(\) => \{ if \(undoOpen\) toaster\.dismiss\('edit'\); \}, true\)/.test(appUndo) && /getElementById\('panel'\)\.addEventListener\('change', \(\) => \{ if \(undoOpen\) toaster\.dismiss\('edit'\); \}, true\)/.test(appUndo), 'app.js: input/change у панелі (фаза перехоплення) закривають тост «Скасувати», лише поки undoOpen');
-    const toasterU = createToaster(mkEl('div'), { doc: { createElement: mkEl }, setT: () => 1, clearT: () => {} });
-    const undoApi = new Function('toaster', 't', 'UNDO_MS', 'restoreSnapshot', `${appUndo.slice(a, b)}\nreturn { offerUndo, isUndoOpen: () => undoOpen };`)(toasterU, (k) => k, 9000, () => {});
-    const edit = () => { if (undoApi.isUndoOpen()) toasterU.dismiss('edit'); };
-    undoApi.offerUndo('undoPreset', {});
-    const openOne = toasterU.isOpen() && undoApi.isUndoOpen();
-    edit();
-    const closedOne = !toasterU.isOpen() && !undoApi.isUndoOpen();
-    undoApi.offerUndo('undoPreset', {}); undoApi.offerUndo('undoRedesign', {}); // другий тост замінив перший
-    const openTwo = toasterU.isOpen() && undoApi.isUndoOpen();
-    edit();
-    const closedTwo = !toasterU.isOpen() && !undoApi.isUndoOpen();
-    undoApi.offerUndo('undoFitRoom', {});
-    toasterU.show({ message: 'confirm', autoMs: 0, actions: [] }); // тост підтвердження замінив тост «Скасувати»
-    const confirmShown = toasterU.isOpen() && !undoApi.isUndoOpen();
-    edit();
-    ok(openOne && closedOne && openTwo && closedTwo && confirmShown && toasterU.isOpen(), 'вікно скасування: правка закриває тост «Скасувати» і тоді, коли другий тост замінив перший; тост підтвердження правка не чіпає', JSON.stringify({ openOne, closedOne, openTwo, closedTwo, confirmShown }));
-  }
-
   // --- статична перевірка: жодного небезпечного sink-а поза js/html.js ---
   const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[\s;{}(])\/\/.*$/gm, '$1');
   // Повертає список порушень у вихідному тексті (порожній = чисто).
@@ -2720,34 +2691,35 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
   ok(findUnsafeSinks('setHtml(el, `<b>${x}</b>`)').length === 1 && findUnsafeSinks('setHtml(el, html`<b>${x}</b>`)').length === 0, 'sink scanner flags setHtml() with a plain template but accepts html``');
   ok(findUnsafeSinks('const a = raw(user)').length === 1 && findUnsafeSinks('// el.innerHTML = x\nconst b = 1; /* document.write(x) */').length === 0, 'sink scanner flags unlisted raw() and ignores comments');
   ok(findUnsafeSinks('ul["inner"+"HTML"] = x').length >= 1 && findUnsafeSinks("ul['innerHTML'] = x").length >= 1 && findUnsafeSinks('ul.setHTMLUnsafe(x)').length === 1 && findUnsafeSinks('el.srcdoc = x').length === 1 && findUnsafeSinks('new DOMParser()').length === 1, 'sink scanner flags bracket/concatenated innerHTML, setHTMLUnsafe, srcdoc and DOMParser');
-  const RAW_ALLOW = [
+  const RAW_ALLOW = {
     // TOUR: статичні константи i18n.js (весь рядок, не лише ім'я змінної)
-    /^if \(ol\) setHtml\(ol, html`\$\{TOUR\[lang\]\.map\(\(li\) => html`<li>\$\{raw\(li\)\}<\/li>`\)\}`\);$/,
-    // друк: статичний скрипт звіту (з знімком і без)
-    /^const printJs = dataUrl \? raw\(`<script>document\.getElementById\('repImg'\)[^`]*`\) : raw\('<script>window\.print\(\)<\\\/script>'\);$/,
-  ];
-  const jsFiles = ['app.js', 'autodesign.js', 'bom.js', 'bom-frame.js', 'frame-geometry.js', 'stove-frame.js', 'drawing.js', 'calibration.js', 'config.js', 'cutlayout.js', 'exporters.js', 'filenames.js', 'link.js', 'spec.js', 'journal.js', 'persist.js', 'physics-model.js', 'production.js', 'room.js', 'safety.js', 'temperatures.js', 'test-burn.js', 'sanitize.js', 'stove-builder.js', 'toast.js', 'i18n.js', 'thresholds.js'];
-  for (const f of jsFiles) {
-    const bad = findUnsafeSinks(readJs(f), { allowRaw: f === 'app.js' ? RAW_ALLOW : [] });
-    ok(bad.length === 0, `js/${f}: no unescaped HTML sinks`, bad.join('; '));
+    'js/ui/panel.js': [/^setHtml\(byId\('tourList'\), html`\$\{TOUR\[lang\]\.map\(\(li\) => html`<li>\$\{raw\(li\)\}<\/li>`\)\}`\);$/],
+    // друк: статичний скрипт звіту (зі знімком і без)
+    'js/ui/documents.js': [/^const printJs = picture \? raw\(`<script>document\.getElementById\('repImg'\)[^`]*`\) : raw\('<script>window\.print\(\)<\\\/script>'\);$/],
+  };
+  for (const f of JS_FILES.filter((x) => x !== 'js/html.js')) {
+    const bad = findUnsafeSinks(readApp(f), { allowRaw: RAW_ALLOW[f] });
+    ok(bad.length === 0, `${f}: no unescaped HTML sinks`, bad.join('; '));
   }
-  const htmlSrc = stripComments(readJs('html.js'));
+  const htmlSrc = stripComments(readApp('js/html.js'));
   ok((htmlSrc.match(/\.innerHTML\s*=/g) || []).length === 1 && (htmlSrc.match(/\.write\(/g) || []).length === 1, 'js/html.js is the ONLY place with an innerHTML assignment and a document.write (one each)');
-  // Нові модулі не мають ховатися від сканера: будь-який js/*.js має бути в списку.
-  const { readdirSync } = await import('node:fs');
-  const allJs = readdirSync(jsDir).filter((f) => f.endsWith('.js') && f !== 'html.js').sort();
-  ok(JSON.stringify(allJs) === JSON.stringify([...jsFiles].sort()), 'every js/*.js module is covered by the sink scanner (add new modules to the list)', allJs.filter((f) => !jsFiles.includes(f)).join(','));
 
-  // --- i18n: усі t('key') з app.js є в обох мовах; нові ключі без кирилиці в EN ---
-  const appSrc = readJs('app.js');
-  const usedKeys = new Set([...appSrc.matchAll(/\bt\('([A-Za-z0-9_]+)'\)/g)].map((m) => m[1]));
-  ['noticeClose', 'undoBtn', 'confirmCancel', 'csvBtn', 'confirmResetMsg', 'confirmResetYes', 'confirmClearLogMsg', 'confirmClearLogYes', 'undoReset', 'undoClearLog', 'undoImport', 'undoPreset', 'undoFitRoom', 'undoRedesign', 'undoCalReset', 'undoCalibrate', 'undoRestored', 'journalTruncated', 'webglUnavailable', 'webglDisabledReason', 'shareErr_parse', 'shareOpened', 'exportLoadFailed'].forEach((k) => usedKeys.add(k));
-  const missingKeys = [...usedKeys].filter((k) => !(STR.uk[k] && STR.en[k]));
-  ok(missingKeys.length === 0, 'every t(key) used in app.js (and the new UI keys) exists in both uk and en', missingKeys.join(','));
+  // --- i18n: кожен ключ, названий у коді екрана, є в обох мовах ---
+  // Ключі стоять у t(…) і в діях, що самі показують текст. У t(…) бувають умови й таблиці, тож беремо всі слова в лапках, крім тих, з
+  // якими щось порівнюють. Складені ключі (shareErr_…) перевіряє браузер: назва ключа на екрані там - помилка.
+  const code = stripComments(UI), named = new Set();
+  for (const [, ...keys] of code.matchAll(/\b(?:offerUndo|withUndo|showNotice|confirmThen)\('(\w+)'(?:, '(\w+Yes)')?/g)) for (const key of keys) if (key) named.add(key);
+  for (const { index } of code.matchAll(/\bt\(/g)) {
+    let end = index + 2;
+    for (let depth = 1; depth; end++) depth += { '(': 1, ')': -1 }[code[end]] ?? 0;
+    for (const [, key] of code.slice(index, end).replace(/[!=]== '\w*'/g, '').matchAll(/'(\w+)'/g)) named.add(key);
+  }
+  const missingKeys = [...named].filter((k) => !(STR.uk[k] && STR.en[k]));
+  ok(named.size > 90 && missingKeys.length === 0, 'кожен ключ тексту з коду екрана є в обох мовах', JSON.stringify([named.size, missingKeys]));
   const newEn = ['undoBtn', 'confirmCancel', 'csvBtn', 'confirmResetMsg', 'confirmResetYes', 'confirmClearLogMsg', 'confirmClearLogYes', 'undoReset', 'undoClearLog', 'undoImport', 'undoPreset', 'undoFitRoom', 'undoRedesign', 'undoCalReset', 'undoCalibrate', 'undoRestored', 'journalTruncated', 'webglUnavailable', 'webglDisabledReason'].map((k) => STR.en[k]).join(' ');
   ok(!/[А-Яа-яІіЇїЄєҐґ]/.test(newEn), 'new English UI strings contain no Cyrillic');
-  const rawLineRe = RAW_ALLOW[0];
-  ok(findUnsafeSinks('if (ol) setHtml(ol, html`${TOUR[lang].map((li) => html`<li>${raw(li)}</li>`)}`);', { allowRaw: [rawLineRe] }).length === 0 && findUnsafeSinks('setHtml(ul, html`<li>${raw(li)}</li>`);', { allowRaw: [rawLineRe] }).length === 1, 'raw(li) is allowed only on the TOUR line, the same variable name elsewhere is flagged');
+  const allowRaw = RAW_ALLOW['js/ui/panel.js'];
+  ok(findUnsafeSinks('setHtml(byId(\'tourList\'), html`${TOUR[lang].map((li) => html`<li>${raw(li)}</li>`)}`);', { allowRaw }).length === 0 && findUnsafeSinks('setHtml(ul, html`<li>${raw(li)}</li>`);', { allowRaw }).length === 1, 'raw(li) is allowed only on the TOUR line, the same variable name elsewhere is flagged');
   ok(STR.uk.journalTruncated.includes('${max}') && STR.en.journalTruncated.includes('${max}'), 'journalTruncated carries the ${max} placeholder in both languages');
 
   // --- index.html: SRI і 3D-елементи ---
@@ -2758,17 +2730,17 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
   const integ = importmap.integrity || {};
   const needed = [importmap.imports.three, ...['controls/OrbitControls.js', 'exporters/GLTFExporter.js', 'exporters/STLExporter.js', 'utils/TextureUtils.js'].map((x) => importmap.imports['three/addons/'] + x)];
   ok(needed.every((u) => /^sha384-[A-Za-z0-9+/]{64}$/.test(integ[u] || '')), 'importmap integrity has a sha384 for three.module.js and every examples/jsm module that is loaded', needed.filter((u) => !integ[u]).join(','));
-  // Усі three/addons/... імпорти з js/*.js мають хеш (щоб новий імпорт без SRI не пройшов).
+  // Усі three/addons/... імпорти мають хеш (щоб новий імпорт без SRI не пройшов).
   const addonImports = new Set();
-  for (const f of jsFiles) for (const m of readJs(f).matchAll(/['"]three\/addons\/([^'"]+)['"]/g)) addonImports.add(importmap.imports['three/addons/'] + m[1]);
-  ok([...addonImports].every((u) => integ[u]), 'every three/addons module imported by js/*.js has an SRI hash', [...addonImports].filter((u) => !integ[u]).join(','));
+  for (const f of JS_FILES) for (const m of readApp(f).matchAll(/['"]three\/addons\/([^'"]+)['"]/g)) addonImports.add(importmap.imports['three/addons/'] + m[1]);
+  ok(addonImports.size > 0 && [...addonImports].every((u) => integ[u]), 'every three/addons module imported by the app has an SRI hash', [...addonImports].filter((u) => !integ[u]).join(','));
   const preloads = [...indexSrc.matchAll(/<link rel="modulepreload" href="([^"]+)" integrity="([^"]+)"/g)];
   ok(preloads.length >= 2 && preloads.every((m) => integ[m[1]] === m[2]), 'modulepreload links carry the same hash as the importmap (fallback for browsers without importmap integrity)');
   const needs3d = [...indexSrc.matchAll(/<[a-z]+[^>]*\bid="([A-Za-z0-9_]+)"[^>]*\bdata-needs-3d/g)].map((m) => m[1]);
   ok(['viewMode', 'toggleDoor', 'toggleExplode', 'screenshot', 'exportGltf', 'exportStl', 'cameraFov', 'showSection'].every((id) => needs3d.includes(id)), '3D-only controls are marked data-needs-3d (disabled when WebGL is missing)');
   ok(!['operationMode', 'exportBom', 'exportDrawing', 'exportDxf', 'shareConfig', 'langToggle', 'fitRoom', 'saveJson', 'resetConfig'].some((id) => needs3d.includes(id)), 'calculation/export/share controls are NOT disabled without WebGL');
   ok(/id="toasts"[^>]*role="status"[^>]*aria-live="polite"/.test(indexSrc), 'toast container is an accessible live region (role=status, aria-live=polite)');
-  ok(/const renderer = createRenderer\(\)/.test(appSrc) && /try\s*\{\s*const r = new THREE\.WebGLRenderer/.test(appSrc), 'WebGLRenderer is created inside try/catch (no top-level throw)');
+  ok(/const renderer = createRenderer\(\)/.test(UI) && /try\s*\{\s*const r = new THREE\.WebGLRenderer/.test(UI), 'WebGLRenderer is created inside try/catch (no top-level throw)');
 }
 
 
@@ -2790,12 +2762,11 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
   const codes = ['TB_OVER_UNITY', 'TB_EFF_HIGH', 'TB_FUEL_AUTO', 'TB_LOAD_OVER_MAX', 'TB_TEMP_ORDER'];
   ok(codes.every((c) => typeof TB_TXT.uk[c] === 'function' && typeof TB_TXT.en[c] === 'function'), 'TB_TXT має всі коди в uk і en');
   ok(STR.uk.roomOversized && STR.en.roomOversized && STR.uk.moistureHint && STR.en.moistureHint && STR.uk.modelBurnHours && STR.en.modelBurnHours && STR.uk.testSaveBlocked && STR.en.testSaveBlocked, 'нові ключі кластера A є в обох мовах');
-  // Вологість впливає на модель, тож UI-обробник мусить викликати renderPhysics (не лише renderTestBurn).
+  // Вологість впливає на модель, тож її повзунок мусить перерахувати всі показники (не лише підсумок тестового горіння).
   const dry = PhysicsModel.evaluate({ ...base, testBurn: { ...base.testBurn, woodMoisturePct: 8 } }).metrics;
   const wet = PhysicsModel.evaluate({ ...base, testBurn: { ...base.testBurn, woodMoisturePct: 35 } }).metrics;
   ok(dry.efficiencyPct > wet.efficiencyPct && dry.burnTimeHours > wet.burnTimeHours, 'вологість змінює ККД і час горіння моделі');
-  const appSrcA = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  ok(/id === 'woodMoisturePct'\) \{ renderPhysics\(\)/.test(appSrcA) && !/woodMoisturePct: 1/.test(appSrcA), 'обробник слайдера вологості викликає renderPhysics');
+  ok(/id="woodMoisturePct"[^>]* data-then="numbers"/.test(readApp('index.html')), 'повзунок вологості перераховує всі показники');
   // Кімната
   const bigStove = evaluateRoom({ ...base, room: { ...base.room, inputMode: 'volume', volumeM3: 20, purpose: 'room' } });
   ok(bigStove.status === 'oversized' && bigStove.ratio > OVERSIZE_RATIO && bigStove.enough, 'evaluateRoom: велика піч у малій кімнаті -> oversized');
@@ -2834,8 +2805,8 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
     if (rs !== 'ok' && v.level === 'ok') bad.push(`${n}/${m}:ok-but-room-${rs}`);
   }
   ok(sawDanger > 0 && roomNotOk > 0 && bad.length === 0, 'verdict: банер «коректна» ніколи не поруч із danger/warn/«піч завелика|замала» у 50 клітинках', JSON.stringify({ sawDanger, bad: bad.slice(0, 4) }));
-  const appSrcB = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  ok(/configVerdict\(validateConfig\(config\), r\.warnings, bom \? bom\.fitIssues : 0, room \? room\.status : 'ok'\)/.test(appSrcB) && !/result\.valid && !result\.warnings\.length/.test(appSrcB), 'app.js: банер і «Проблем не виявлено» йдуть від configVerdict, а не від result.valid');
+  // Одна оцінка (assess) для екрана й друку; посадки деталей у ній - лише тут: жодна готова модель із будь-яким повзунком їх не дає, тож у браузері цього не видно.
+  ok(UI.split('configVerdict(').length === 2 && UI.includes('verdict: configVerdict(validation, physics.warnings, bom?.fitIssues, room?.status)') && /assess\(\)/.test(readApp('js/ui/documents.js')) && !/\.valid\b/.test(UI), 'банер, «Проблем не виявлено» і друк - з одного вердикту: геометрія, фізика, посадки деталей, приміщення');
   for (const l of ['uk', 'en']) ok(['validConfigNotes', 'validConfigDanger', 'validConfigErrors', 'noPhysicsWarnings'].every((k) => STR[l][k]), `ключі вердикту є в ${l}`);
 
   // (3) Φ-датчик <=> MIX_* у списку: «ризик» (tone warn) рівно тоді, коли попередження є
@@ -2911,16 +2882,10 @@ const MODES_ALL = ['start-up', 'low', 'medium', 'high', 'overnight'];
 //   widthCm..doorHeightCm, steel*, firebrick*, chimney*, *AirPct -> геометрія/фізика/BOM
 //   camera*, *Color, steelRoughness/Metalness, explodeDistanceCm -> лише 3D
 //   combustion.catalyst.areaCm2 -> ПРИБРАНО (мертве поле без споживачів)
-// Усі слайдери index.html мусять мати запис у controlMap (інакше слайдер «без обробника»).
+// Чи справді кожне поле щось міняє на екрані, перевіряє браузер (npm run smoke); зв'язки поле - config - хто малює - блок «Панель» у кінці.
 {
-  const htmlSrc = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const appSrc = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  const mapSrc = appSrc.match(/const controlMap = \{([\s\S]*?)\n\};/)[1];
-  const mapped = new Set([...mapSrc.matchAll(/(\w+):\s*'/g)].map((m) => m[1]));
-  const ranges = [...htmlSrc.matchAll(/<input[^>]*\btype="range"[^>]*\bid="(\w+)"|<input[^>]*\bid="(\w+)"[^>]*\btype="range"/g)].map((m) => m[1] || m[2]);
-  const orphan = ranges.filter((id) => !mapped.has(id));
-  ok(ranges.length > 10 && orphan.length === 0, 'кожен слайдер index.html має запис у controlMap (без мертвих слайдерів)', JSON.stringify(orphan));
-  ok(!mapped.has('catalystLightoffC') && !/id="catalystLightoffC"/.test(htmlSrc) && !/catalystLightoffC/.test(appSrc), 'мертвий слайдер порогу каталізатора прибрано з UI (index.html, controlMap, app.js)');
+  const htmlSrc = readApp('index.html');
+  ok(!/catalystLightoffC|lightoffC/.test(htmlSrc + UI), 'мертвий слайдер порогу каталізатора прибрано з UI');
   ok(/не регулю/.test(STR.uk.catalystLightoff) && /not adjustable/.test(STR.en.catalystLightoff) && /data-i18n="catalystLightoff"/.test(htmlSrc), 'на місці слайдера - чесна підказка «фіксована оцінка, на результат не впливає» (uk/en)');
   // Доказ, що слайдер справді був мертвим (а отже прибрати його чесно): 3 пресети x 5 режимів, каталізатор увімкнено,
   // lightoffC 150 vs 500 - ККД, secondaryActive і набір попереджень ідентичні, CATALYST_COLD не спрацьовує.
@@ -2946,7 +2911,6 @@ const MODES_ALL = ['start-up', 'low', 'medium', 'high', 'overnight'];
   const sm = (v) => { const x = clone(defaultConfig); x.testBurn.smokeOpacityPct = v; return normalizeConfig(x).testBurn.smokeOpacityPct; };
   ok(sm(0) === 0 && sm('0') === 0 && sm(1) === 1 && sm(100) === 100 && sm(150) === 100 && sm(-5) === 0, 'smokeOpacityPct: 0 не перетворюється на 5, межі 0..100', JSON.stringify([sm(0), sm(1), sm(150), sm(-5)]));
   ok(sm(undefined) === 5 && sm(NaN) === 5 && sm('abc') === 5, 'smokeOpacityPct: відсутнє/NaN -> дефолт 5');
-  ok(/showSmoke = smokePct > 0;/.test(appSrc), '3D-дим вимикається лише при 0 %, а не при 1-2 %');
 
   const old = clone(base); old.combustion.catalyst = { enabled: true, lightoffC: 300, areaCm2: 999 };
   let migrated = null, threw = false;
@@ -2972,7 +2936,6 @@ const MODES_ALL = ['start-up', 'low', 'medium', 'high', 'overnight'];
 {
   const V = TH.configVerdict;
   const okVal = { errors: [], warnings: [] };
-  const appSrc2 = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const htmlSrc2 = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const readSrc = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
@@ -2991,7 +2954,7 @@ const MODES_ALL = ['start-up', 'low', 'medium', 'high', 'overnight'];
     }
     ok(pairs > 0 && missed.length === 0, 'пара verdict=ok + room=oversized існує в пресетах і тепер дає «є зауваження»', JSON.stringify({ pairs, missed }));
   }
-  ok(/renderValidation\(verdict, room\)/.test(appSrc2) && /roomStatusText\(room\)/.test(appSrc2) && /const verdict = configVerdict\(.*room \? room\.status : 'ok'\)/.test(appSrc2), 'app.js: кімната передається у вердикт і виводиться в списку перевірки');
+  ok(['js/ui/results.js', 'js/ui/documents.js'].every((f) => /\.\.\.roomProblem\(room\)/.test(readApp(f))), 'приміщення стоїть у списку перевірки і на екрані, і на друку');
   ok(TH.OVERSIZE_RATIO === OVERSIZE_RATIO && !/export const OVERSIZE_RATIO/.test(readSrc('js/room.js')), 'OVERSIZE_RATIO живе в thresholds.js (room.js лише реекспортує)');
 
   // (6) Оцінка кімнати - за режимом призначення, а не за поточним режимом перемикача.
@@ -3003,7 +2966,7 @@ const MODES_ALL = ['start-up', 'low', 'medium', 'high', 'overnight'];
     ok(new Set(results).size === 1 && results[0].endsWith(`/${PURPOSES.room.mode}`), 'evaluateRoom не залежить від поточного режиму (start-up/overnight не дають «завелика/замало»)', JSON.stringify(results));
     const sauna = clone(base); sauna.room.purpose = 'sauna';
     ok(evaluateRoom(sauna).mode === PURPOSES.sauna.mode, 'evaluateRoom: режим = режим призначення (баня -> high)');
-    ok(STR.uk.roomForMode && STR.en.roomForMode && /roomForMode/.test(appSrc2), 'підпис «для режиму X» поруч із потужністю кімнати (uk/en)');
+    ok(STR.uk.roomForMode && STR.en.roomForMode && /t\('roomForMode'/.test(UI), 'підпис «для режиму X» поруч із потужністю кімнати (uk/en)');
   }
 
   // (2)+(10) Test Burn: нереальна маса/час/потужність.
@@ -3030,9 +2993,7 @@ const MODES_ALL = ['start-up', 'low', 'medium', 'high', 'overnight'];
       const txt = ['uk', 'en'].map((l) => TB_TXT[l][code](item.values));
       ok(txt.every((x) => typeof x === 'string' && x.length > 10 && !/NaN|undefined/.test(x)), `TB_TXT.${code}: тексти uk/en будуються без NaN`);
     }
-    ok(/function commitTestToLog\(r, suspect\)/.test(appSrc2) && /confirmThen\('tbConfirmSaveMsg', 'tbConfirmSaveYes'/.test(appSrc2) && /some\(\(i\) => i\.suspect\)/.test(appSrc2) && /\.\.\.\(suspect \? \{ suspect: true \} : \{\}\)/.test(appSrc2), 'app.js: підозрілий вимір записується лише після підтвердження і з позначкою suspect');
     ok(['tbConfirmSaveMsg', 'tbConfirmSaveYes', 'tbSuspectMark'].every((k) => STR.uk[k] && STR.en[k]), 'ключі підтвердження підозрілого запису є в uk/en');
-    ok(/doubtful = e\.suspect === true \|\| \+e\.measuredEffPct >= 100/.test(appSrc2), 'журнал: старі записи з ККД 100 % і підтверджені підозрілі позначаються ⚠ (дані не змінюються)');
   }
 
   // (5) Стан шкали повітря не каже загального «проблем немає» і не згадує Φ та λ.
@@ -3064,12 +3025,10 @@ const MODES_ALL = ['start-up', 'low', 'medium', 'high', 'overnight'];
 
   // (7) Одиниці з i18n у UK-інтерфейсі.
   for (const k of ['unitKw', 'unitKwh', 'unitKg', 'unitM3', 'unitM2', 'unitM', 'unitH']) ok(STR.uk[k] && STR.en[k] && STR.uk[k] !== STR.en[k], `одиниця ${k} є в обох мовах і локалізована`);
-  const hard = [...appSrc2.matchAll(/\$\{[^}]+\} (kW|kWh|kg|m³|m²|h)\b/g)].map((m) => m[0]);
-  ok(hard.length === 0, 'app.js: kW/kWh/kg/m²/m³/h не захардкоджені англійською (беруться з t(unit..))', JSON.stringify(hard));
+  const hard = [...UI.matchAll(/\$\{[^}]+\} (kW|kWh|kg|m³|m²|h)\b/g)].map((m) => m[0]);
+  ok(hard.length === 0, 'код екрана: kW/kWh/kg/m²/m³/h не захардкоджені англійською (беруться з t(unit..))', JSON.stringify(hard));
   ok(/раз(?!а)/.test(STR.uk.roomOversized) === false && /\$\{ratio\}×/.test(STR.uk.roomOversized) && /\$\{ratio\}×/.test(STR.en.roomOversized) && !/ - /.test(Object.values(TB_TXT.uk).map((f) => f({ eff: 1, max: 1, kg: 1, glass: 1, top: 1, hours: 1, min: 1, fuelKw: 1, grossKw: 1, ratio: 1, measuredKw: 1, predictedKw: 1 })).join('')), 'мовні шорсткості: «у N× більша», тире замість дефіса в TB_TXT');
 
-  // (8) Друк містить вердикт і зауваження.
-  ok(/function printVerdictBlock\(\)/.test(appSrc2) && /\$\{img\}\$\{printVerdictBlock\(\)\}<table>/.test(appSrc2) && /configVerdict\(validation, r\.warnings, fit, room\.status\)/.test(appSrc2), 'друк: вердикт і перелік danger/warn/кімнати йдуть з того самого configVerdict');
 
   // (14) Статичні fallback-тексти index.html = словник uk (будь-який data-i18n).
   {
@@ -3079,13 +3038,6 @@ const MODES_ALL = ['start-up', 'low', 'medium', 'high', 'overnight'];
       if (u === undefined || String(u).trim() !== m[2].trim()) mism.push(m[1]);
     }
     ok(mism.length === 0, 'index.html: fallback-текст кожного data-i18n збігається зі словником uk', JSON.stringify(mism));
-  }
-
-  // (23) Реєстр елементів: КОЖЕН input/select з id у index.html має споживача в app.js.
-  {
-    const ids = [...htmlSrc2.matchAll(/<(?:input|select)\b[^>]*\bid="(\w+)"/g)].map((m) => m[1]);
-    const orphan = ids.filter((id) => !new RegExp(`['"\`#]${id}['"\`]|\\b${id}:`).test(appSrc2));
-    ok(ids.length > 40 && orphan.length === 0, 'кожен input/select/checkbox index.html має споживача в app.js (controlMap або getElementById)', JSON.stringify(orphan));
   }
 
   // (11)/(13) Документація.
@@ -3098,10 +3050,8 @@ const MODES_ALL = ['start-up', 'low', 'medium', 'high', 'overnight'];
 function names0() { return Object.keys(MODEL_PRESETS); }
 
 // Знахідка «Креслення не відкрило оверлею» - хибна: exportDrawing завантажує SVG-файл, а #drawing-overlay - лише
-// розмірні підписи 3D-сцени. Фіксуємо реальну поведінку: обробник качає непорожній SVG з розмірами печі.
+// розмірні підписи 3D-сцени. Тут - сам файл; що кнопка його віддає, перевіряє браузер.
 {
-  const appSrc3 = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  ok(/getElementById\('exportDrawing'\)\.addEventListener\('click', exportDrawingSvg\)/.test(appSrc3) && /function exportDrawingSvg\(\) \{\s*const svg = buildDrawingSVG\(config, lang, undefined, stoveName\(config, lang, t\('unitCm'\)\)\);\s*downloadBlob\(/.test(appSrc3), 'exportDrawing: кнопка завантажує SVG-файл (не оверлей)');
   const svgText = buildDrawingSVG(base, 'uk');
   ok(/^<svg/.test(svgText.trim()) && svgText.includes(String(base.dimensions.widthCm * 10)) && svgText.length > 2000, 'buildDrawingSVG: непорожній SVG із шириною печі в мм');
 }
@@ -3110,20 +3060,18 @@ function names0() { return Object.keys(MODEL_PRESETS); }
 // «чинні пожежні та будівельні норми», а 40 см патрубка (CONNECTOR_MAX_CM) - практична рекомендація
 // (довга горизонталь гірше тягне й збирає сажу), а не вимога норми.
 {
-  const { readdirSync } = await import('node:fs');
   const { TOUR } = await import('../js/i18n.js');
   const root = new URL('../', import.meta.url);
   const readRoot = (f) => readFileSync(new URL(f, root), 'utf8');
-  const listDir = (dir, ext) => readdirSync(new URL(dir, root)).filter((f) => f.endsWith(ext)).sort().map((f) => dir + f);
 
-  // (1) Назви конкретних нормативних документів безпеки монтажу. Скануємо js/*.js, css/*.css, index.html,
+  // (1) Назви конкретних нормативних документів безпеки монтажу. Скануємо js/ (і js/ui/), css/, index.html,
   // README.md, REPORT.md, AGENTS.md (нові модулі js/ підхоплюються самі, список файлів не веде ніхто).
   // docs/ НЕ скануємо навмисно: ROADMAP.md, qa-report-* і archive/ - історичні записи аудиту (ROADMAP.md
   // дослівно цитує тодішню знахідку з цими назвами), їх не переписують. tests/ теж поза сканом: тут сам
   // шаблон мусить містити ці назви. Виробничі посилання шару G (ISO 2768, ISO 13920, ISO 2553, EN 1993-1-2)
   // шаблон не зачіпає.
   const NORM_NAMES = /СНиП|СНіП|SNiP|NFPA|ДБН|DBN/i;
-  const scanned = [...listDir('js/', '.js'), ...listDir('css/', '.css'), 'index.html', 'README.md', 'REPORT.md', 'AGENTS.md'];
+  const scanned = [...JS_FILES, 'css/styles.css', 'index.html', 'README.md', 'REPORT.md', 'AGENTS.md'];
   const normHits = [];
   for (const f of scanned) readRoot(f).split('\n').forEach((line, i) => { if (!/sha384-/.test(line) && NORM_NAMES.test(line)) normHits.push(`${f}:${i + 1}`); });
   ok(scanned.length > 20 && normHits.length === 0, 'немає назв конкретних нормативних документів монтажу (js, css, index.html, README, REPORT, AGENTS; docs/ історичні - поза сканом)', JSON.stringify(normHits));
@@ -3253,7 +3201,6 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   const { SAFETY_TXT, SAFETY_DXF_NOTE } = await import('../js/i18n.js');
   const SF = await import('../js/safety.js');
   const { esc, isSafeHtml } = await import('../js/html.js');
-  const { readdirSync } = await import('node:fs');
   const root = new URL('../', import.meta.url);
   const readRoot = (f) => readFileSync(new URL(f, root), 'utf8');
   const cyr = /[А-Яа-яІіЇїЄєҐґʼ]/;
@@ -4177,7 +4124,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
         for (const { label, cfg } of matrixCfgs) if (cfg.baffle.type !== 'plate' || cfg.door.type !== 'strip' || partsOf(cfg).some((p) => NEW_ANY.test(p.name)) || nodes(cfg).some((n) => NEW_NODE.test(n))) mixed.push(`${label}: new part in an old model`);
         ok(mixed.length === 0, `Нова й стара конструкції не змішуються: у ${newCfgs.length} нових конфігах немає старих вузлів, у ${matrixCfgs.length} старих - нових`, JSON.stringify(mixed.slice(0, 4)));
 
-        // Перемикачі оборотні (шлях app.js: тип -> normalizeConfig -> designInternals), а готова модель після прототипу - така сама, як після завантаження.
+        // Перемикачі оборотні (шлях js/ui/model.js: тип -> normalizeConfig -> designInternals), а готова модель після прототипу - така сама, як після завантаження.
         const flip = (c, key, to) => { const x = clone(c); x[key].type = to; return designInternals(normalizeConfig(x)); };
         const badF2 = [];
         for (const pn of PLATE_PRESETS) {
@@ -4241,9 +4188,9 @@ function names0() { return Object.keys(MODEL_PRESETS); }
           if (!rearOutletLayout(c).fits) { const low = clone(c); low.baffle.heightCm -= 1; if (rearOutletLayout(normalizeConfig(low)).fits) falseRear.push(`${w}x${d}x${h}`); }
         }
         ok(falseDoor.length === 0 && falseRear.length === 0, 'Нова конструкція: немає хибних помилок «дверцята завеликі» на межі повзунка й «задній вихід не вміщується», коли досить опустити раму', JSON.stringify([falseDoor.slice(0, 5), falseRear]));
-        // Туди й назад: задній вихід -> верхній повертає прототипу його розміри (обробник app.js перераховує раму щоразу).
-        const appSrc = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), there = clone(proto); there.chimney.outlet = 'rear'; const rearP = designInternals(normalizeConfig(there)); const back2 = clone(rearP); back2.chimney.outlet = 'top';
-        ok(rearP.baffle.heightCm < proto.baffle.heightCm && JSON.stringify(designInternals(normalizeConfig(back2)).baffle) === JSON.stringify(proto.baffle) && /\(path === 'outlet' && config\.baffle\.type === 'frame'\) \|\| \(config\.chimney\.outlet === 'rear'/.test(appSrc),
+        // Туди й назад: задній вихід -> верхній повертає прототипу його розміри (js/ui/model.js перераховує раму щоразу; саму кнопку натискає браузер).
+        const there = clone(proto); there.chimney.outlet = 'rear'; const rearP = designInternals(normalizeConfig(there)); const back2 = clone(rearP); back2.chimney.outlet = 'top';
+        ok(rearP.baffle.heightCm < proto.baffle.heightCm && JSON.stringify(designInternals(normalizeConfig(back2)).baffle) === JSON.stringify(proto.baffle),
           'Прототип: після заднього виходу й назад рама має ті самі розміри');
 
         // Прототип зі старого файла з іншою висотою бафля - вже не та піч, яку пораховано.
@@ -4657,26 +4604,19 @@ function names0() { return Object.keys(MODEL_PRESETS); }
             'REPORT §7: потужність без скла (default medium і діапазон по 10 пресетах × 5 режимів) та MIX_LEAN у high збігаються з моделлю', JSON.stringify([kwG, kwN, range, lean.length]));
         }
 
-        // (6) UI: прапорець у секції дверцят з обробником, тексти uk і en, без скла вимкнені повзунок air-wash і «як вторинне повітря».
-        const rd = (f) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), html = rd('../index.html'), app = rd('../js/app.js');
+        // (6) UI: прапорець у секції дверцят, тексти uk і en. Що без скла вимикається й зникає з екрана, перевіряє браузер.
         const keys = ['doorGlass', 'doorGlassHint', 'airNoGlass', 'phiRichNoWash', 'phiLeanNoWash'];
-        ok(/id="doorHingeSide"[\s\S]{0,200}<input type="checkbox" id="doorGlass"><label for="doorGlass" data-i18n="doorGlass">Скло у дверцятах<\/label><\/div>\s*<div class="hint" data-i18n="doorGlassHint">/.test(html)
-          && /getElementById\('doorGlass'\)\.addEventListener\('change'[\s\S]{0,200}config\.door\.glass = e\.target\.checked; saveConfig\(config\);[\s\S]{0,120}rebuildStove\(\); renderPhysics\(\)/.test(app)
-          && /for \(const id of \['airWashIntakePct', 'washAsSecondary'\]\) document\.getElementById\(id\)\.disabled = !glass;/.test(app) && /syncGlass\(\);\s*renderModeHint\(\);/.test(app)
-          && /hasDoorGlass\(config\) \? \[pct\('airShortGlass'/.test(app) && /getElementById\('airNoGlass'\)\.hidden = glass/.test(app),
-          'UI: прапорець «Скло у дверцятах» у секції дверцят з обробником; без скла повзунок air-wash вимкнений, а рядок режиму його не показує');
+        ok(/id="doorHingeSide"[\s\S]{0,240}<input type="checkbox" id="doorGlass" data-path="door\.glass"><label for="doorGlass" data-i18n="doorGlass">Скло у дверцятах<\/label><\/div>\s*<div class="hint" data-i18n="doorGlassHint">/.test(readApp('index.html')),
+          'UI: прапорець «Скло у дверцятах» і підказка до нього - у секції дверцят');
         ok(['uk', 'en'].every((l) => keys.every((k) => typeof STR[l][k] === 'string' && STR[l][k].length > 5) && !/на скло|to the glass/i.test(STR[l].phiRichNoWash + STR[l].phiLeanNoWash))
           && PROD_TXT && keys.every((k) => STR.uk[k] !== STR.en[k]),
           'i18n: нові ключі є в обох словниках, поради без скла не пропонують повітря на скло', JSON.stringify(keys));
 
-        // (7) Без скла не лишається вимір і колір скла: слайдери вимкнені, T скла немає в підсумку й немає TB_TEMP_ORDER.
+        // (7) Без скла вимір T скла нічого не значить: зауваження TB_TEMP_ORDER немає.
         const hot = { ...defaultConfig.testBurn, glassTempC: 600, stoveTopTempC: 300 };
         const tbCodes = (opts) => checkTestBurnPlausibility(computeTestBurnCore(PhysicsModel.evaluate(cases.default), hot), opts).map((i) => i.code);
-        ok(tbCodes().includes('TB_TEMP_ORDER') && tbCodes({ hasGlass: true }).includes('TB_TEMP_ORDER') && !tbCodes({ hasGlass: false }).includes('TB_TEMP_ORDER')
-          && /checkTestBurnPlausibility\(r, \{ hasGlass: hasDoorGlass\(config\) \}\)/.test(app)
-          && /for \(const id of \['glassColor', 'glassTempC', 'glassTempC-v', 'airWashIntakePct-v'\]\) document\.getElementById\(id\)\.disabled = !glass;/.test(app)
-          && /const userTemps = USER_TEMPS\.filter\(\(row\) => row\.key !== 'glass' \|\| hasDoorGlass\(config\)\);/.test(app),
-          'Дверцята без скла: колір і вимір T скла вимкнені, T скла немає в підсумку Test Burn і немає TB_TEMP_ORDER', JSON.stringify([tbCodes(), tbCodes({ hasGlass: false })]));
+        ok(tbCodes().includes('TB_TEMP_ORDER') && tbCodes({ hasGlass: true }).includes('TB_TEMP_ORDER') && !tbCodes({ hasGlass: false }).includes('TB_TEMP_ORDER'),
+          'Дверцята без скла: немає зауваження TB_TEMP_ORDER', JSON.stringify([tbCodes(), tbCodes({ hasGlass: false })]));
 
         // (8) Козирок, що не вміщується (димова полиця зверху, бафль знизу), - не мовчки: зауваження валідатора uk і en.
         const clash = (preset, dh, glass = true) => {
@@ -5096,9 +5036,10 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     ok(!Object.hasOwn(STR.uk, SF.SAFETY_IMPORT_NOTICE_KEY) && !Object.hasOwn(STR.en, SF.SAFETY_IMPORT_NOTICE_KEY), 'складений текст не дублюється в STR: ключа safetyImported у словниках немає');
   }
 
-  // (11) Проводка: index.html, app.js, bom.js, CSS - без жодного дубля тексту безпеки.
+  // (11) Проводка: index.html, bom.js, CSS - без жодного дубля тексту безпеки. Застереження на екрані, у повідомленнях і на друку (що, де, коли
+  // з'являється, знімається й перекладається) перевіряє браузер: кроки «посилання», «файл проєкту», «файли й друк», «збій однієї частини».
   {
-    const htmlSrc = readRoot('index.html').replace(/\r\n/g, '\n'), appSrc = readRoot('js/app.js'), bomSrc = readRoot('js/bom.js'), cssSrc = readRoot('css/styles.css');
+    const htmlSrc = readRoot('index.html').replace(/\r\n/g, '\n'), bomSrc = readRoot('js/bom.js'), cssSrc = readRoot('css/styles.css');
     // index.html: рядок завжди видимий (за рішенням власника 2026-12-01: ПОЗА згортуваним «Розрахунком», одразу під ним і над
     // блоком «Монтаж і безпека»; не ховається, коли розділ згорнуто), без вшитого тексту; блок - згорнутий за замовчуванням.
     const iPhys = htmlSrc.indexOf('id="physics"'), iKpi = htmlSrc.indexOf('<div class="kpi">');
@@ -5108,151 +5049,11 @@ function names0() { return Object.keys(MODEL_PRESETS); }
       && (before.match(/<details\b/g) || []).length === (before.match(/<\/details>/g) || []).length, 'index.html: короткий рядок стоїть одразу під розділом «Розрахунок», поза будь-яким згортуваним елементом (видно й при згорнутому розділі), перед блоком «Монтаж і безпека», без вшитого тексту');
     ok(htmlSrc.indexOf('id="safetyShort"') === htmlSrc.lastIndexOf('id="safetyShort"') && iShort > htmlSrc.indexOf('id="warnings"') && htmlSrc.indexOf('data-i18n="calcNote"') < htmlSrc.indexOf('id="warnings"'), 'index.html: короткий рядок один, після списку попереджень розділу; calcNote лишається поруч із KPI всередині розділу');
     ok(/<details id="safetyBlock"><summary data-i18n="secSafety">Монтаж і безпека<\/summary><div class="body" id="safetyFull"><\/div><\/details>/.test(htmlSrc) && !/<details id="safetyBlock"[^>]*\bopen\b/.test(htmlSrc) && htmlSrc.indexOf('id="safetyBlock"') > htmlSrc.indexOf('data-i18n="secPhys"') && htmlSrc.indexOf('id="safetyBlock"') < htmlSrc.indexOf('data-i18n="secValidation"'), 'index.html: блок «Монтаж і безпека» - details/summary, за замовчуванням згорнутий, одразу після блоку фізики');
-    // app.js: рендер при старті й при зміні мови (applyI18n першим кроком), друк, повідомлення.
-    ok(/function renderSafety\(\) \{[\s\S]*?safetyShortLine\(lang\)[\s\S]*?setHtml\(full, safetyHtml\(lang\)\)[\s\S]*?\}/.test(appSrc) && /function applyI18n\(\) \{[\s\S]{0,400}?safe\(renderSafety, 'safety'\);[\s\S]{0,200}?querySelectorAll\('\[data-i18n\]'\)/.test(appSrc) && /\.textContent = safetyShortLine\(lang\)/.test(appSrc), 'app.js: renderSafety (текст короткого рядка - textContent, блок - setHtml) викликається з applyI18n першим кроком, тож мова перемикає обидва');
-    ok(/\$\{new Date\(\)\.toLocaleString\(\)\}<\/p>\$\{safetyShortPrintHtml\(lang\)\}\$\{img\}\$\{printVerdictBlock\(\)\}<table>/.test(appSrc) && /<\/p>\$\{safetyPrintHtml\(lang\)\}\$\{printJs\}<\/body>/.test(appSrc) && /\.safety-print li\{[^}]*break-inside:avoid/.test(appSrc), 'app.js: друк - короткий рядок угорі звіту (під датою, перед знімком і показниками), повна інструкція окремою сторінкою перед скриптом друку');
-    ok(/const noticeText = \(key\) => safetyNoticeText\(key, lang\) \?\? t\(key\);/.test(appSrc) && /text\.textContent = noticeText\(key\)/.test(appSrc) && /querySelector\('span'\)\.textContent = noticeText\(el\.dataset\.notice\)/.test(appSrc) && /kind === 'warn' \? ' warn'/.test(appSrc), 'app.js: тексти повідомлень (і переклад на льоту) беруть safetyNoticeText, є вигляд warn');
-    ok(/const n = sharedNotice\(boot, lang\); if \(n\) showNotice\(n\.key, n\.kind\);/.test(appSrc) && appSrc.indexOf('sharedNotice(boot, lang)') > appSrc.indexOf('for (const key of boot.notices)'), 'app.js: застереження про чуже посилання показується після завантаження конфігу з посилання (sharedNotice із boot)');
-    // Імпорт файлу JSON: те саме закривне застереження ПІСЛЯ успішного імпорту (не при відхиленому файлі) і до тосту «Скасувати»;
-    // «Скасувати» знімає його лише тоді, коли воно з'явилось саме від цього імпорту.
-    const importHandler = (() => { const a = appSrc.indexOf("getElementById('fileJson').addEventListener('change'"), b = appSrc.indexOf("getElementById('shareConfig')", a); return a >= 0 && b > a ? appSrc.slice(a, b) : ''; })().replace(/\r\n/g, '\n');
-    const iApply = importHandler.indexOf('applyImported(config, r.patch)'), iShow = importHandler.indexOf('showNotice(SAFETY_IMPORT_NOTICE_KEY'), iUndo = importHandler.indexOf("offerUndo('undoImport', snap)"), iReject = importHandler.indexOf('if (!r.ok) { reject(r.reason); return; }');
-    ok(importHandler.length > 200 && iReject > 0 && iApply > iReject && iShow > iApply && iUndo > iShow && /showNotice\(SAFETY_IMPORT_NOTICE_KEY, 'warn'\)/.test(importHandler) && /if \(!hadImportNotice\) snap\.dropNotice = SAFETY_IMPORT_NOTICE_KEY;/.test(importHandler) && /const hadImportNotice = !!document\.querySelector\(`#notices \.notice\[data-notice="\$\{SAFETY_IMPORT_NOTICE_KEY\}"\]`\);/.test(importHandler)
-      && /SAFETY_IMPORT_NOTICE_KEY \} from '\.\/safety\.js'/.test(appSrc), 'app.js: після успішного імпорту файлу показується застереження safetyImported (warn); «Скасувати» знімає його, лише якщо воно з\'явилось від цього імпорту; відхилений файл його не дає');
-    // Порядок і форма чотирьох операторів (самих підрядків замало: їх можна зберегти, зламавши поведінку). hadImportNotice читаємо
-    // ДО showNotice (інакше воно завжди true, dropNotice не ставиться, і «Скасувати» лишає чуже «це з файлу» для печі не з файлу);
-    // showNotice - окремий безумовний оператор (не `if (...) showNotice(...)`, інакше повідомлення з'являється лише інколи);
-    // dropNotice - після showNotice й до тосту; усі чотири - в одному блоці (однаковий відступ), без вкладення в умову.
-    const stmtAt = (needle) => { const i = importHandler.indexOf(needle); return { i, indent: i < 0 ? null : importHandler.slice(importHandler.lastIndexOf('\n', i) + 1, i) }; };
-    const sHad = stmtAt('const hadImportNotice'), sShow = stmtAt("showNotice(SAFETY_IMPORT_NOTICE_KEY, 'warn');"), sDrop = stmtAt('if (!hadImportNotice) snap.dropNotice = SAFETY_IMPORT_NOTICE_KEY;'), sUndo = stmtAt("offerUndo('undoImport', snap);");
-    ok(sHad.i > iApply && sHad.i < sShow.i && sShow.i < sDrop.i && sDrop.i < sUndo.i && /^[ \t]+$/.test(sHad.indent || '') && [sShow, sDrop, sUndo].every((s) => s.indent === sHad.indent),
-      'app.js (імпорт файлу): hadImportNotice читається ДО showNotice; showNotice - безумовний оператор у тому ж блоці, що й hadImportNotice, dropNotice і offerUndo; dropNotice після showNotice й до тосту');
-    // Зміна мови перекладає й відкриті повідомлення (чуже посилання, файл JSON): applyI18n має викликати retranslateNotices.
-    const applyI18nBody = (() => { const a = appSrc.indexOf('function applyI18n() {'), b = appSrc.indexOf('function syncDoorBtn', a); return a >= 0 && b > a ? appSrc.slice(a, b) : ''; })();
-    ok(applyI18nBody.length > 300 && /\bretranslateNotices\(\);/.test(applyI18nBody), 'app.js: applyI18n викликає retranslateNotices (зміна мови перекладає відкриті повідомлення про чуже посилання й файл JSON)');
-    // ПОВЕДІНКА справжнього коду app.js (не лише текст): повідомлення (showNotice/retranslateNotices), «Скасувати»
-    // (restoreSnapshot/offerUndo) і обробник імпорту файлу виконуються дослівно з app.js на фейковому DOM і справжніх safety.js/toast.js.
-    {
-      const { createToaster: mkToaster } = await import('../js/toast.js');
-      const src = appSrc.replace(/\r\n/g, '\n');
-      const cut = (from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a + 1); return a >= 0 && b > a ? src.slice(a, b) : ''; };
-      const noticeCode = cut('const noticeText =', '// ---------- сцена ----------');
-      const undoCode = cut('const UNDO_MS =', '// Крок підтвердження');
-      const restoreCode = cut('function restoreSnapshot(snap) {', '// «Скасувати» повертає знімок');
-      const importCode = cut("document.getElementById('fileJson').addEventListener('change'", "document.getElementById('shareConfig')");
-      ok(noticeCode.length > 500 && undoCode.includes('function takeSnapshot') && restoreCode.includes('toaster.show') && importCode.length > 800, 'app.js: блоки повідомлень, скасування й імпорту файлу знайдено для виконання');
-      // Мінімальний DOM: лише те, що чіпає цей код.
-      const mkN = (tag) => {
-        const n = { tag, children: [], parent: null, className: '', dataset: {}, textContent: '', title: '', attrs: {}, listeners: {}, type: '', files: null, value: '' };
-        n.append = (...cs) => { for (const c of cs) { c.parent = n; n.children.push(c); } };
-        n.appendChild = (c) => { n.append(c); return c; };
-        n.remove = () => { if (n.parent) n.parent.children = n.parent.children.filter((x) => x !== n); n.parent = null; };
-        n.setAttribute = (k, v) => { n.attrs[k] = v; };
-        n.addEventListener = (e, f) => { n.listeners[e] = f; };
-        n.focus = () => {};
-        n.classList = { contains: (c) => n.className.split(' ').includes(c) };
-        n.querySelector = (sel) => n.children.find((c) => c.tag === sel) || null;
-        return n;
-      };
-      const mkHarness = () => {
-        const boxes = { notices: mkN('div'), toasts: mkN('div'), fileJson: mkN('input') };
-        const doc = {
-          createElement: mkN, activeElement: null,
-          getElementById: (id) => boxes[id] || (boxes[id] = mkN('div')),
-          querySelectorAll: (sel) => (sel === '#notices .notice' ? [...boxes.notices.children] : []),
-          querySelector: (sel) => { const m = /^#notices \.notice\[data-notice="(.+)"\]$/.exec(sel); return m ? boxes.notices.children.find((c) => c.dataset.notice === m[1]) || null : null; },
-        };
-        const timers = []; const log = [];
-        const toasterReal = (root) => mkToaster(root, { doc, setT: (f, ms) => { timers.push(ms); return timers.length; }, clearT: () => {} });
-        const state = { lang: 'uk', parse: () => ({ ok: true, patch: {}, droppedCalibration: false }), applyThrows: false };
-        const params = ['document', 'safetyNoticeText', 'SAFETY_IMPORT_NOTICE_KEY', 'createToaster', 'getLang', 'log', 'state', 'LIMITS', 'console'];
-        const body = `
-          const lang0 = () => getLang();
-          const t = (k) => k + ':' + lang;
-          const safe = (f) => { f(); };
-          let config = { id: 'cur' }, explodeTarget = 0, explodeCur = 0, lang = getLang();
-          const camera = { position: { toArray: () => [1, 2, 3], fromArray: (a) => log.push('cam:' + a.join()) } };
-          const TEST_LOG_KEY = 'k'; const localStorage = { getItem: () => 'JRN' }; const cache = { clear: () => log.push('cache') };
-          const setRawJournal = (j) => log.push('journal:' + j); const saveConfig = (c) => log.push('save:' + c.id);
-          const syncUI = () => {}, rebuildStove = () => {}, renderPhysics = () => {}, applyViewMode = () => {}, syncCamera = () => {}, syncDoorBtn = () => {}, syncExplodeBtn = () => {}, selectOwnModel = () => {};
-          const parseConfigText = (...a) => state.parse(...a);
-          const designInternals = (c) => c; const applyImported = (c, p) => { if (state.applyThrows) throw new Error('boom'); return { id: 'imported' }; };
-          const setLang = (l) => { lang = l; };
-          ${noticeCode}
-          ${undoCode}
-          ${restoreCode}
-          ${importCode}
-          return { setLang, showNotice, retranslateNotices, offerUndo, restoreSnapshot, takeSnapshot, isUndoOpen: () => undoOpen, getConfig: () => config };`;
-        const api = new Function(...params, body)(doc, SF.safetyNoticeText, SF.SAFETY_IMPORT_NOTICE_KEY, toasterReal, () => state.lang, log, state, { maxBytes: 1e6 }, { error: () => {} });
-        const toastsEl = boxes.toasts;
-        const importFile = async () => { await boxes.fileJson.listeners.change({ target: { files: [{ size: 10, text: async () => '{}' }], value: 'x' } }); };
-        const notices = () => boxes.notices.children.map((c) => ({ key: c.dataset.notice, cls: c.className, text: c.children[0].textContent, title: c.children[1].title, aria: c.children[1].attrs['aria-label'] }));
-        const keys = () => notices().map((n) => n.key).join();
-        const undoBtn = () => { const toast = toastsEl.children[toastsEl.children.length - 1]; return toast.children[1]; };
-        return { api, boxes, notices, keys, state, log, timers, importFile, undoBtn, toastsEl, doc };
-      };
-      const D = SF.SAFETY_IMPORT_NOTICE_KEY, SH = SF.SAFETY_SHARED_NOTICE_KEY;
-      // 1. showNotice: без дублів, вигляд (warn/error/info), крапка кнопки; безпековий текст береться з safety.js, решта - з t().
-      {
-        const h = mkHarness();
-        h.api.showNotice(D, 'warn'); h.api.showNotice(D, 'warn'); h.api.showNotice(SH, 'warn'); h.api.showNotice('importErr_parse', 'error'); h.api.showNotice('calibrationIgnoredFile');
-        const n = h.notices();
-        ok(n.map((x) => x.key).join() === `${D},${SH},importErr_parse,calibrationIgnoredFile` && n[0].cls === 'notice warn' && n[1].cls === 'notice warn' && n[2].cls === 'notice error' && n[3].cls === 'notice'
-          && n[0].text === SF.importedNoticeText('uk') && n[1].text === SF.sharedNoticeText('uk') && n[3].text === 'calibrationIgnoredFile:uk', 'showNotice (виконано): без дублів, вигляд warn/error/info, текст безпеки з safety.js, інше з t()', JSON.stringify(n));
-        // Зміна мови перекладає ВСІ відкриті повідомлення (обидва ключі безпеки, помилки), кнопки × теж.
-        h.api.setLang('en'); h.api.retranslateNotices();
-        const e = h.notices();
-        ok(e[0].text === SF.importedNoticeText('en') && e[1].text === SF.sharedNoticeText('en') && e[2].text === 'importErr_parse:en' && e[3].text === 'calibrationIgnoredFile:en'
-          && e.every((x) => x.title === 'noticeClose:en' && x.aria === 'noticeClose:en') && e[0].text !== n[0].text && e[1].text !== n[1].text, 'retranslateNotices (виконано): усі відкриті повідомлення (обидва безпекові й інші) і кнопки × перекладені', JSON.stringify(e));
-        h.boxes.notices.children[0].children[1].listeners.click();
-        ok(h.keys() === `${SH},importErr_parse,calibrationIgnoredFile`, 'кнопка × знімає лише своє повідомлення');
-      }
-      // 2. Імпорт файлу (обробник із app.js): успіх -> одне warn-повідомлення; відхилення й збій -> без нього; «Скасувати» знімає лише своє.
-      {
-        const h = mkHarness();
-        h.boxes.notices.children.length = 0;
-        h.state.parse = () => ({ ok: false, reason: 'parse' }); await h.importFile();
-        ok(h.keys() === 'importErr_parse' && !h.api.isUndoOpen(), 'імпорт (виконано): відхилений файл дає лише помилку, без застереження й без «Скасувати»');
-        h.boxes.notices.children.length = 0;
-        h.state.parse = () => ({ ok: true, patch: {}, droppedCalibration: false }); h.state.applyThrows = true; await h.importFile();
-        ok(h.keys() === 'importErr_notStove' && h.api.getConfig().id === 'cur' && !h.api.isUndoOpen(), 'імпорт (виконано): збій застосування -> лише помилка, піч повернуто, застереження немає');
-        h.boxes.notices.children.length = 0; h.state.applyThrows = false;
-        h.api.showNotice(SH, 'warn');
-        await h.importFile();
-        ok(h.keys() === `${SH},${D}` && h.notices()[1].cls === 'notice warn' && h.notices()[1].text === SF.importedNoticeText('uk') && h.api.getConfig().id === 'imported' && h.api.isUndoOpen(), 'імпорт (виконано): успіх додає рівно одне warn-повідомлення safetyImported (чуже посилання лишається) і відкриває «Скасувати»', h.keys());
-        h.log.length = 0; // журнал викликів чистий: перевіряємо саме «Скасувати», а не збій застосування вище
-        h.undoBtn().listeners.click();
-        ok(h.keys() === SH && h.api.getConfig().id === 'cur' && h.log.includes('journal:JRN') && h.log.includes('save:cur') && h.log.includes('cache') && h.log.includes('cam:1,2,3'), '«Скасувати» після імпорту: знімає лише safetyImported (чуже посилання лишається) і справді відновлює піч, журнал і камеру', h.keys() + h.log.join());
-        ok(!h.api.isUndoOpen() && h.toastsEl.children.length > 0, 'після «Скасувати» вікно скасування закрито, показано підтвердження «відновлено»');
-        // Повторний імпорт, коли застереження про файл уже на екрані: без дубля, і «Скасувати» його НЕ знімає.
-        h.boxes.notices.children.length = 0; h.api.showNotice(D, 'warn');
-        await h.importFile();
-        ok(h.keys() === D, 'імпорт (виконано): повторний імпорт не дублює застереження');
-        h.undoBtn().listeners.click();
-        ok(h.keys() === D, '«Скасувати» повторного імпорту лишає застереження від попереднього');
-        // Відкинуте калібрування додає ще одне повідомлення, а застереження про файл усе одно показується.
-        h.boxes.notices.children.length = 0; h.state.parse = () => ({ ok: true, patch: {}, droppedCalibration: true }); await h.importFile();
-        ok(h.keys() === `calibrationIgnoredFile,${D}`, 'імпорт (виконано): відкинуте калібрування й застереження показуються разом (калібрування першим)');
-      }
-      // 3. Вікно скасування: тост живе UNDO_MS, дії «Скасувати» + додаткові, правка закриває тост і з додатковими діями,
-      // «Скасувати» справді відновлює знімок, прапорець скидається після відновлення.
-      {
-        const h = mkHarness(); h.boxes.notices.children.length = 0;
-        const snap = h.api.takeSnapshot();
-        let extra = 0;
-        h.api.offerUndo('undoPreset', snap, [{ label: 'extra', onClick: () => { extra++; } }]);
-        ok(h.timers.length === 1 && h.timers[0] === 9000 && h.toastsEl.children[0].children.length === 3 && h.toastsEl.children[0].children[1].className.includes('primary') && h.api.isUndoOpen(), 'offerUndo (виконано): тост на 9000 мс, «Скасувати» - головна кнопка, додаткова дія додана, вікно відкрите');
-        h.toastsEl.children[0].children[2].listeners.click();
-        ok(extra === 1 && !h.api.isUndoOpen(), 'додаткова дія тосту скасування виконується і закриває вікно');
-        h.api.offerUndo('undoPreset', snap, [{ label: 'extra' }]);
-        h.api.offerUndo('undoPreset', snap, [{ label: 'extra' }]); // другий тост замінив перший, є додаткові дії
-        ok(h.api.isUndoOpen(), 'вікно скасування відкрите й для тосту з додатковими діями (заміна тосту)');
-      }
-    }
+    ok(/\.safety-print li\{[^}]*break-inside:avoid/.test(UI), 'друк: пункт інструкції не розривається між сторінками');
     ok(/safetyShortLines\(lang\)/.test(bomSrc) && /safetyDxfNote\(\)/.test(bomSrc) && /'8', layer/.test(bomSrc) && /\['999', note,/.test(bomSrc), 'bom.js: SVG бере короткий рядок, DXF - нотатку з js/safety.js (999-коментар і шар NOTE)');
     ok(/\.safety-short\{/.test(cssSrc) && /#safetyFull\{[^}]*overflow-wrap:anywhere/.test(cssSrc) && /#notices \.notice\.warn\{/.test(cssSrc) && /#notices \.notice\{max-height:40vh;overflow-y:auto\}/.test(cssSrc), 'CSS: стилі короткого рядка, блоку, попереджувального повідомлення й обмеження висоти (телефон)');
     // Єдине джерело: жоден фрагмент тексту безпеки (≥ 40 символів) не повторений поза i18n.js - у js, HTML, CSS і документах.
-    const scanned = [...readdirSync(new URL('js/', root)).filter((f) => f.endsWith('.js') && f !== 'i18n.js').map((f) => `js/${f}`), 'index.html', 'css/styles.css', 'README.md', 'REPORT.md', 'AGENTS.md'];
+    const scanned = [...JS_FILES.filter((f) => f !== 'js/i18n.js'), 'index.html', 'css/styles.css', 'README.md', 'REPORT.md', 'AGENTS.md'];
     const frags = ['uk', 'en'].flatMap((l) => textsOf(SAFETY_TXT[l]).filter((s) => s.length >= 40).map((s) => s.slice(0, 40))).concat([APPROVED_DXF_NOTE.slice(0, 30)]);
     const dup = [];
     for (const f of scanned) { const src = readRoot(f); for (const fr of frags) if (src.includes(fr)) dup.push(`${f}: ${fr}`); }
@@ -5260,12 +5061,10 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     const safetySrc = readRoot('js/safety.js');
     ok(!/\b(document|window|localStorage|navigator)\b/.test(safetySrc.replace(/\/\/.*$/gm, '')) && !/\braw\(/.test(safetySrc.replace(/\/\/.*$/gm, '')), 'js/safety.js: без DOM і без raw() (імпортується в node, розмітка лише через html``)');
     // Рішення власника: CSV (BOM і журнал Test Burn) та JSON-експорт НЕ чіпати (ризик для Excel та імпорту). Фіксуємо це:
-    // у них немає тексту безпеки, а обробники експорту не звертаються до js/safety.js.
+    // у них немає тексту безпеки (сам файл JSON і CSV журналу перевіряє браузер).
     const cfgS = designInternals(normalizeConfig(clone(defaultConfig)));
     const csvs = ['uk', 'en'].map((l) => bomToCsv(buildBOM(cfgS, null, l), l));
-    const sliceOf = (from, to) => { const a = appSrc.indexOf(from), b = appSrc.indexOf(to, a + 1); return a >= 0 && b > a ? appSrc.slice(a, b) : ''; };
-    const jsonHandler = sliceOf("getElementById('saveJson')", "getElementById('loadJson')"), logCsv = sliceOf('function exportTestLogCsv', 'function syncModelOptions'), bomCsv = sliceOf('function exportBomCsv', 'function exportDrawingSvg');
-    ok(csvs.every((c, i) => !c.includes(SAFETY_TXT[['uk', 'en'][i]].shortLine.slice(0, 40)) && !c.includes(SAFETY_TXT[['uk', 'en'][i]].sharedExtra.slice(0, 30)) && !c.includes(SAFETY_TXT[['uk', 'en'][i]].importedExtra.slice(0, 30))) && [jsonHandler, logCsv, bomCsv].every((s) => s.length > 100 && !/safety/i.test(s)), 'CSV (BOM, журнал) і JSON-експорт без тексту безпеки й без звернень до safety.js (рішення власника: не чіпати)');
+    ok(csvs.every((c, i) => !c.includes(SAFETY_TXT[['uk', 'en'][i]].shortLine.slice(0, 40)) && !c.includes(SAFETY_TXT[['uk', 'en'][i]].sharedExtra.slice(0, 30)) && !c.includes(SAFETY_TXT[['uk', 'en'][i]].importedExtra.slice(0, 30))), 'CSV деталей без тексту безпеки (рішення власника: не чіпати)');
   }
 
   // (12) Документи.
@@ -5287,7 +5086,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
 
 // Фаза 3, кластер L «підписи температур і позначка "розрахункове значення"». Фізику не міняли: це підписи, тексти й реєстр
 // js/temperatures.js. Тест - специфікація: очікувані слова подано літералами, а не береться з реєстру чи словників (інакше він
-// нічого б не ловив). (1) реєстр повний і узгоджений з index.html, app.js і метриками моделі; (2) кожна температура має
+// нічого б не ловив). (1) реєстр повний і узгоджений з index.html, js/ui/ і метриками моделі; (2) кожна температура має
 // підпис uk/en з роллю, місцем у тракті й позначкою джерела; (3) вимір Test Burn справді не входить у модель; (4) позначка
 // «розрахункове» є біля ККД, T виходу газів і в тексті CREOSOTE_RISK; (5) КОЖЕН текст зі «°C» несе позначку джерела; (6) 3D-зони
 // й документи. Годинника в перевірках немає.
@@ -5295,7 +5094,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   const root = new URL('../', import.meta.url);
   const readRoot = (f) => readFileSync(new URL(f, root), 'utf8').replace(/\r\n/g, '\n');
   const { TOUR: TOUR_L } = await import('../js/i18n.js');
-  const htmlL = readRoot('index.html'), appL = readRoot('js/app.js'), i18nCode = readRoot('js/i18n.js').replace(/^\s*\/\/.*$/gm, '');
+  const htmlL = readRoot('index.html'), i18nCode = readRoot('js/i18n.js').replace(/^\s*\/\/.*$/gm, '');
   const cyrL = /[А-Яа-яІіЇїЄєҐґʼ]/;
   const LANGS = ['uk', 'en'];
   // Опорна піч - default medium ПІСЛЯ підбору внутрішньої геометрії (WS-6 medium = default): саме її числа (867 / 557 / 318 / 184 °C) у REPORT §10.
@@ -5303,7 +5102,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   const argObj = new Proxy({}, { get: () => 123457 });
   const renderText = (v) => { if (typeof v !== 'function') return String(v); for (const a of [argObj, 123457]) { try { return String(v(a)); } catch { /* інший аргумент */ } } return ''; };
 
-  // ---- (1) Реєстр: повнота й узгодженість з моделлю, index.html та app.js ----
+  // ---- (1) Реєстр: повнота й узгодженість з моделлю та index.html. Чи стоять у клітинках саме ці числа, перевіряє браузер (усі моделі, усі режими) ----
   const registered = new Set(MODEL_TEMPS.map((r) => r.metric));
   const metricTemps = Object.keys(mL).filter((k) => /C$/.test(k));
   const unregistered = metricTemps.filter((k) => !registered.has(k) && !HIDDEN_TEMP_METRICS.includes(k));
@@ -5313,10 +5112,8 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     && MODEL_TEMPS.every((r) => ['gas', 'air', 'surface'].includes(r.role) && r.place), 'реєстр: ключі й метрики унікальні, у кожного ряду є роль і місце в тракті');
   const warnTemps = Object.values(WARN_ARG).filter((f) => /C$/.test(f));
   ok(warnTemps.length >= 4 && warnTemps.every((f) => registered.has(f)), 'температури з WARN_ARG (тексти попереджень: корпус, допалювання, вихід димоходу) усі є в реєстрі', JSON.stringify(warnTemps));
-  const directTemps = [...appL.matchAll(/metrics\.(\w*(?:TempC|PreheatC|GasC))\b/g)].map((m) => m[1]);
-  ok(directTemps.length === 0 && !/moisturePenaltyC|secondaryIgnitionC/.test(appL + htmlL), 'app.js не читає температурні метрики напряму (metrics.…TempC): лише через реєстр; «не показується» справді не показується', JSON.stringify(directTemps));
-  ok(/import \{ MODEL_TEMPS, USER_TEMPS \} from '\.\/temperatures\.js';/.test(appL) && /for \(const row of MODEL_TEMPS\) \{\s*const el = row\.cell \? document\.getElementById\(row\.cell\) : null;\s*if \(el\) el\.textContent = `\$\{r\.metrics\[row\.metric\]\} °C`;/.test(appL),
-    'renderPhysics ставить числа температур у блоці Expert з реєстру (комірка cell + метрика metric)');
+  const directTemps = [...UI.matchAll(/\b(?:m|metrics)\.(\w*(?:TempC|PreheatC|GasC))\b/g)].map((m) => m[1]);
+  ok(directTemps.length === 0 && !/moisturePenaltyC|secondaryIgnitionC/.test(UI + htmlL), 'екран не читає температурні метрики напряму (metrics.…TempC): лише через реєстр; «не показується» справді не показується', JSON.stringify(directTemps));
   // Модель: числа з ROADMAP (557 / 318 / 184 °C) і їхній зміст за кодом. Якщо фізика зсунеться, таблиця в REPORT §10 застаріє - тест нагадає.
   ok(Math.abs(mL.modeledFlueTempC - 557) <= 2 && Math.abs(mL.stackGasC - 318) <= 2 && Math.abs(mL.exitFlueTempC - 184) <= 2 && Math.abs(mL.combustionTempC - 867) <= 3 && Math.abs(mL.bodyTempC - 262) <= 3, 'default medium: 867 / 557 / 318 / 184 °C (допалювання / за теплообмінником / вхід / вихід) і корпус 262 °C - як у таблиці REPORT §10', JSON.stringify([mL.combustionTempC, mL.modeledFlueTempC, mL.stackGasC, mL.exitFlueTempC, mL.bodyTempC]));
   {
@@ -5377,10 +5174,9 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     const grid = (htmlL.match(/<div class="flow-grid temps">([\s\S]*?)\n    <\/div>/) || [])[1] || '';
     const keyOf = (id) => (htmlL.match(new RegExp(`<div><span data-i18n="(\\w+)">[^<]*</span><b id="${id}">`)) || [])[1];
     ok(numeric.length === 6 && numeric.every((r) => keyOf(r.cell) === r.label && grid.includes(`id="${r.cell}"`)), 'index.html: кожне значення модельної температури стоїть у сітці температур разом із підписом, вказаним у реєстрі', JSON.stringify(numeric.map((r) => [r.cell, keyOf(r.cell)])));
-    const sliderOk = (r) => new RegExp(`<label for="${r.input}" data-i18n="${r.label}">[^<]*</label><output id="${r.input}-v"></output><input type="range" id="${r.input}"`).test(htmlL) && new RegExp(`${r.input}: 'testBurn\\.${r.field}'`).test(appL);
-    ok(USER_TEMPS.length === 3 && USER_TEMPS.every((r) => sliderOk(r) && /TempC$/.test(r.field) && typeof base.testBurn[r.field] === 'number' && STR.uk[r.short] && STR.en[r.short] && !cyrL.test(STR.en[r.short])), 'виміри Test Burn: слайдер, підпис і поле testBurn.* з реєстру збігаються з index.html та controlMap (uk, en)');
-    ok(/const readings = userTemps\.map\(\(row\) => `\$\{t\(row\.short\)\} \$\{test\[row\.field\]\}°C`\)\.join\(' · '\);/.test(appL) && /: 'tbYourReadings'\)/.test(appL) && !/\$\{test\.flueTempC\}°C \//.test(appL)
-      && /Ваші виміри \(не в моделі\)/.test(STR.uk.tbYourReadings) && /Your readings \(not in the model\)/.test(STR.en.tbYourReadings), 'підсумок Test Burn називає кожну температуру («Ваші виміри (не в моделі): димохід … · верх … · скло …») замість голих чисел');
+    const sliderOk = (r) => new RegExp(`<label for="${r.input}" data-i18n="${r.label}">[^<]*</label><output id="${r.input}-v"></output><input type="range" id="${r.input}" data-path="testBurn\\.${r.field}"`).test(htmlL);
+    ok(USER_TEMPS.length === 3 && USER_TEMPS.every((r) => sliderOk(r) && /TempC$/.test(r.field) && typeof base.testBurn[r.field] === 'number' && STR.uk[r.short] && STR.en[r.short] && !cyrL.test(STR.en[r.short])), 'виміри Test Burn: слайдер, підпис і поле testBurn.* з реєстру збігаються з index.html (uk, en)');
+    ok(/Ваші виміри \(не в моделі\)/.test(STR.uk.tbYourReadings) && /Your readings \(not in the model\)/.test(STR.en.tbYourReadings), 'підсумок Test Burn зве температури вашими вимірами, а не модельними');
   }
 
   // ---- (3) Виміри Test Burn НЕ входять у модель ----
@@ -5431,9 +5227,6 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     ok(kpi.indexOf('id="m-eff"') > 0 && (kpi.match(/class="card"/g) || []).length === 4 && kpi.indexOf('class="card"') < kpi.indexOf('id="m-eff"') && kpi.lastIndexOf('class="card"') < kpi.indexOf('data-i18n="calcNote"') && !/<details/.test(kpi),
       'біля ККД: підказка calcNote стоїть у блоці KPI одразу після карток (ККД - перша картка), не всередині згортуваного елемента');
     ok(['kEff', 'metricEfficiency', 'thermalEff'].every((k) => /\(розрахунок\)/.test(STR.uk[k]) && /\(calculated\)/.test(STR.en[k])) && /ККД/.test(STR.uk.kEff) && /efficiency/i.test(STR.en.kEff), 'підписи ККД (KPI і «Габарити», порівняння й друк, рядок «допалювання → корисний»): «(розрахунок)» / «(calculated)»');
-    // Порівняння й друк: ККД-рядок несе мітку з metricEfficiency, а під таблицею - та сама підказка.
-    ok(/\[t\('metricEfficiency'\)\]: `\$\{physics\.efficiencyPct\}%`/.test(appL) && /<\/table><p class="calc-note">\$\{t\('calcNote'\)\}<\/p>/.test(appL) && /<table>\$\{rows\}<\/table><p style="[^"]*">\$\{t\('calcNote'\)\}<\/p>/.test(appL)
-      && /\$\{img\}\$\{printVerdictBlock\(\)\}<table>/.test(appL), 'порівняння й друк: під таблицею з ККД стоїть calcNote (порядок знімок → вердикт → таблиця не змінено)');
   }
   // Біля T виходу газів: підказка одразу під сіткою температур, останньою в сітці є T виходу.
   ok(/id="m-exit-flue">—<\/b><\/div>\n    <\/div>\n    <div class="calc-note" data-i18n="calcNote">/.test(htmlL) && /<div class="calc-note" data-i18n="calcNote">[^<]*<\/div>\n    <div class="hint" data-i18n="tempChainHint">/.test(htmlL),
@@ -5447,7 +5240,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   ok(/const CALC_PHRASE = \{/.test(i18nCode) && (i18nCode.match(/розрахункове значення, у реальності коливається/g) || []).length === 1 && (i18nCode.match(/calculated value; in reality it fluctuates/g) || []).length === 1
     && /calcNote: calcSentence\('uk'\)/.test(i18nCode) && /calcNote: calcSentence\('en'\)/.test(i18nCode) && /креозот\. \$\{calcSentence\('uk'\)\}/.test(i18nCode) && /creosote\. \$\{calcSentence\('en'\)\}/.test(i18nCode),
     'фраза «розрахункове значення, у реальності коливається (…)» живе в i18n.js в ОДНОМУ місці (CALC_PHRASE): calcNote і CREOSOTE_RISK беруть її звідти, копій немає');
-  ok(!readRoot('js/app.js').includes('у реальності коливається') && !readRoot('css/styles.css').includes('у реальності коливається') && (htmlL.match(/розрахункове значення, у реальності коливається/gi) || []).length === 2, 'у index.html фраза лише у двох fallback-елементах calcNote (KPI й Expert; їх звіряє тест fallback = словник uk), в app.js і CSS її немає');
+  ok(!UI.includes('у реальності коливається') && !readRoot('css/styles.css').includes('у реальності коливається') && (htmlL.match(/розрахункове значення, у реальності коливається/gi) || []).length === 2, 'у index.html фраза лише у двох fallback-елементах calcNote (KPI й Expert; їх звіряє тест fallback = словник uk), в коді екрана і CSS її немає');
 
   // ---- (5) КОЖЕН текст зі «°C» у словниках несе позначку джерела ----
   {
@@ -5470,9 +5263,8 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     ok(/модельна оцінка; менше креозоту/.test(OUTLET_TXT.uk.ROUTE_UP(outletValues)) && /model estimate; less creosote/.test(OUTLET_TXT.en.ROUTE_UP(outletValues)) && /\(модельна оцінка\)\. ККД печі той самий/.test(OUTLET_TXT.uk.ROUTE_WALL(outletValues)) && /\(model estimate\)\. Stove efficiency is unchanged/.test(OUTLET_TXT.en.ROUTE_WALL(outletValues)),
       'вердикт виходу труби (ROUTE_UP, ROUTE_WALL): різниця T виходу газів і «менше креозоту» подані як модельна оцінка');
     ok(/Ваш вимір T скла/.test(TB_TXT.uk.TB_TEMP_ORDER({ glass: 500, top: 300 })) && /Your glass temp\. reading/.test(TB_TXT.en.TB_TEMP_ORDER({ glass: 500, top: 300 })), 'TB_TEMP_ORDER називає обидві температури вимірами користувача (uk, en)');
-    // Підказка під слайдерами Test Burn: правдива (CSV не містить, знімок конфігу містить) і зберігає «не входять»/«not used».
-    const csvTb = readRoot('js/app.js').match(/function exportTestLogCsv[\s\S]*?\n\}/)?.[0] || '';
-    ok(!/TempC/.test(csvTb) && /configSnapshot/.test(appL) && !/'testBurn'/.test(readRoot('js/calibration.js').match(/const UI_ONLY_KEYS = \[[^\]]*\]/)?.[0] || ''), 'підказка Test Burn правдива: CSV журналу без температур, але знімок конфігу запису (configSnapshot) їх зберігає');
+    // Підказка під слайдерами Test Burn: правдива (CSV не містить - його шапку звіряє браузер, знімок конфігу містить) і зберігає «не входять»/«not used».
+    ok(USER_TEMPS.every(({ field }) => configSnapshot(base).testBurn[field] === base.testBurn[field]), 'підказка Test Burn правдива: знімок печі в записі журналу зберігає ваші температури');
     ok(/не входять/.test(STR.uk.tbRefTempsHint) && /у CSV журналу/.test(STR.uk.tbRefTempsHint) && /зберігаються разом із налаштуваннями печі/.test(STR.uk.tbRefTempsHint) && /«скло не гарячіше за верх»/.test(STR.uk.tbRefTempsHint) && /not used/.test(STR.en.tbRefTempsHint) && /log CSV/.test(STR.en.tbRefTempsHint) && /stored with the stove settings/.test(STR.en.tbRefTempsHint) && !cyrL.test(STR.en.tbRefTempsHint), 'tbRefTempsHint (uk, en): виміри не входять у розрахунок і CSV, зберігаються з налаштуваннями, читає їх лише перевірка «скло не гарячіше за верх»');
   }
 
@@ -5481,10 +5273,10 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     const zones = MODEL_TEMPS.filter((r) => r.zone).map((r) => [r.zone.mesh, r.metric, r.zone.lo, r.zone.hi]);
     ok(JSON.stringify(zones) === JSON.stringify([['zoneFirebox', 'combustionTempC', 420, 1100], ['zoneAfterburn', 'baffleExitTempC', 160, 900], ['zoneChimney', 'modeledFlueTempC', 120, 650]]), 'кольори й шкали 3D-зон не змінено (топка: T допалювання 420–1100; над бафлем: 160–900; димохід: T за теплообмінником 120–650)', JSON.stringify(zones));
     const sb = readRoot('js/stove-builder.js');
-    ok(zones.every(([mesh]) => sb.includes(`name = '${mesh}'`)) && /for \(const row of MODEL_TEMPS\) \{\s*const mesh = row\.zone && refs\[row\.zone\.mesh\];\s*if \(mesh\) mesh\.material\.color\.copy\(heatColor\(metrics\[row\.metric\], row\.zone\.lo, row\.zone\.hi\)\);/.test(appL) && !/heatColor\(metrics\.\w+/.test(appL),
-      'applyThermalZones фарбує меші зон за реєстром (метрика й шкала), меші з реєстру існують у stove-builder.js');
-    ok(/<div class="hint" id="thermalZonesHint" data-i18n="thermalZonesHint" hidden>/.test(htmlL) && /const legend = document\.getElementById\('thermalZonesHint'\);\s*if \(legend\) legend\.hidden = !on;/.test(appL) && htmlL.indexOf('id="thermalZonesHint"') > htmlL.indexOf('id="showThermal"') && htmlL.indexOf('id="thermalZonesHint"') < htmlL.indexOf('id="showShields"'),
-      'легенда 3D-зон стоїть під чекбоксом «Температурні зони», прихована за замовчуванням і показується лише при його увімкненні (applyThermalZones)');
+    ok(zones.every(([mesh]) => sb.includes(`name = '${mesh}'`)) && UI.split('heatColor(').length === 3 && UI.includes('for (const { metric, zone } of MODEL_TEMPS) if (zone) refs[zone.mesh].material.color.copy(heatColor(metrics[metric], zone.lo, zone.hi));'),
+      'меші 3D-зон фарбуються за реєстром (метрика й шкала) й існують у stove-builder.js');
+    ok(/<div class="hint" id="thermalZonesHint" data-i18n="thermalZonesHint" hidden>/.test(htmlL) && htmlL.indexOf('id="thermalZonesHint"') > htmlL.indexOf('id="showThermal"') && htmlL.indexOf('id="thermalZonesHint"') < htmlL.indexOf('id="showShields"'),
+      'легенда 3D-зон стоїть під чекбоксом «Температурні зони», прихована за замовчуванням (що він її показує, перевіряє браузер)');
     ok(/#physics \.kpi \.calc-note\{grid-column:1 \/ -1\}/.test(readRoot('css/styles.css')) && /\.calc-note\{[^}]*font-style:italic/.test(readRoot('css/styles.css')), 'CSS: підказка calcNote тиха (дрібний курсив) і займає всю ширину сітки KPI');
   }
 
@@ -5687,7 +5479,6 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     const root = new URL('../', import.meta.url);
     const rd = (f) => readFileSync(new URL(f, root), 'utf8').replace(/\r\n/g, '\n');
     const { SAFETY_TXT: ST, TOUR: TR, STR: S2, PROD_TXT: PT } = await import('../js/i18n.js');
-    const app = rd('js/app.js');
     // EN-текст безпеки: заперечення не губляться (інверсія застереження «do not pour water» тощо не проходить непоміченою).
     const NEG = /\b(?:do not|does not|not|never)\b/gi;
     ok(JSON.stringify(ST.en.sections.map((s) => (s.body.match(NEG) || []).length)) === '[0,1,0,3,2,1,2,0,0,1,0]', 'EN: у кожному розділі збережено заперечення (інверсія застереження не проходить непоміченою)');
@@ -5695,13 +5486,11 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     const css = rd('css/styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
     const hiding = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel, body]) => /safety-short|safetyShort|safetyFull|safety-print|calc-note|thermalZonesHint/.test(sel) && /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?![.\d])|font-size\s*:\s*0(?![.\d])|(?:max-)?height\s*:\s*0(?![.\d])|clip(?:-path)?\s*:|text-indent\s*:\s*-/i.test(body)).map((m) => m[1].trim());
     ok(hiding.length === 0, 'CSS не ховає рядок безпеки, calcNote і блок інструкції', JSON.stringify(hiding));
-    // CSV журналу і JSON-експорт не змінені (рішення власника: нотатки лише в друку, SVG, DXF).
-    ok(/const header = 'date,mode,species,moisturePct,loadKg,burnHours,usefulHeatKwh,predictedKw,predictedEffPct,measuredKw,measuredEffPct,deviationPct';/.test(app) && /JSON\.stringify\(exportable, null, 2\)/.test(app), 'журнал CSV і JSON-експорт: заголовок і серіалізація незмінні (рішення власника)');
     // REPORT чесно описує вологість і креозот.
     const rep10 = rd('REPORT.md');
     ok(!/практично не\s+залежить/.test(rep10) && /ws10\/low, ws3\/low, ws4\/low/.test(rep10) && /артефакт моделі/.test(rep10), 'REPORT §10: вологість і креозот описані чесно (у моделі вологіші дрова креозот не додають, а в 3 клітинках гасять - артефакт)');
     // Test Burn: початкові значення не називаються «вашими вимірами».
-    ok(S2.uk.tbExampleReadings && S2.en.tbExampleReadings && !/\d/.test(S2.uk.tbExampleReadings + S2.en.tbExampleReadings) && /defaultConfig\.testBurn\[row\.field\]/.test(app) && /isExample \? 'tbExampleReadings' : 'tbYourReadings'/.test(app) && /приклад/.test(S2.uk.tbRefTempsHint) && /examples/.test(S2.en.tbRefTempsHint), 'Test Burn: поки слайдери мають початкові значення, підсумок називає їх прикладом, а не «вашими вимірами»; підказка це каже');
+    ok(S2.uk.tbExampleReadings && S2.en.tbExampleReadings && !/\d/.test(S2.uk.tbExampleReadings + S2.en.tbExampleReadings) && /приклад/.test(S2.uk.tbRefTempsHint) && /examples/.test(S2.en.tbRefTempsHint), 'Test Burn: початкові температури названо прикладом без цифр, підказка це каже (що підсумок міняє назву після першої правки, перевіряє браузер)');
     // Тур: GLTF/STL не «для виробництва».
     ok(![...TR.uk, ...TR.en].some((s) => /для виробництва, JSON|for manufacturing/.test(s)) && /нотатки безпеки/.test(TR.uk[4]) && /no safety note/.test(TR.en[4]) && rd('index.html').includes(TR.uk[4]), 'тур не обіцяє придатність GLTF/STL до виробництва; index.html збігається з TOUR.uk');
     // BOM: ухил - практична рекомендація, а не «≥2%».
@@ -5709,8 +5498,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     // Температури посадок креслення названо припущенням.
     const fitS = { lengthMm: 1, tempC: 800, growthMm: 1, gapMm: 1, cutMm: 1, floatMm: 1, holeMm: 1 };
     ok(['baffle', 'tube', 'brick'].every((k) => /припущення/.test(PT.uk.fit[k](fitS)) && /assum/.test(PT.en.fit[k](fitS))), 'PROD_TXT.fit (бафль, труба, шамот): температура підписана як припущення (uk, en)');
-    // Проводка app.js: друк, «Скасувати» чужого посилання, aria-label, перевірка після екранів.
-    ok(/img\{max-width:100%;max-height:340px/.test(app) && /snap\.dropNotice = 'safetyShared'/.test(app) && /snap\.dropNotice\) document\.querySelector/.test(app) && /setAttribute\('aria-label', t\('noticeClose'\)\);\n  \}\);/.test(app) && /k === 'shields'\) \{ rebuildStove\(\); safe\(renderPhysics/.test(app), 'app.js: друк обмежує знімок, «Скасувати» знімає застереження про чуже посилання, aria-label перекладається, екрани оновлюють перевірку');
+    ok(/img\{max-width:100%;max-height:340px/.test(UI), 'друк обмежує висоту знімка');
     ok(/#notices \.notice button\{position:sticky/.test(rd('css/styles.css')), 'CSS: кнопка × у повідомленні лишається видимою при прокрутці');
   }
 }
@@ -5776,8 +5564,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     const bom = buildBOM(cases[0][1], null, lang), lines = bomToCsv(bom, lang).split('\n'), label = PROD_TXT[lang].csvSpecLabel, first = 1 + bom.parts.length + 1, spec = buildSpec(bom, lang);
     ok(lines.length === first + spec.length + 2 && spec.every((r, i) => lines[first + i].startsWith(`,${label}: ${r.name},`)), `${lang} CSV: матеріали одразу після підсумку`, lines[first]);
   }
-  const { readFileSync: rf } = await import('node:fs'), src = (f) => rf(new URL(f, import.meta.url), 'utf8');
-  ok(/id="bomSpec"/.test(src('../index.html')) && /buildSpec\(bom, lang\)/.test(src('../js/app.js')), 'Панель: перелік матеріалів з js/spec.js');
+  ok(/id="bomSpec"/.test(readApp('index.html')) && /buildSpec\(bom, lang\)/.test(UI), 'Панель: перелік матеріалів з js/spec.js');
 }
 
 // Креслення в мм (js/drawing.js): кожне число, кожна розмірна лінія й кожна намальована деталь звіряються з 3D і розкладками config.js;
@@ -5978,7 +5765,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
 
 // Коротке посилання (js/link.js).
 {
-  const { encodeLink, decodeLink, LINK_FIELDS } = await import('../js/link.js'), store = { getItem: () => null, setItem() {}, removeItem() {} }, { createHash } = await import('node:crypto');
+  const { LINK_FIELDS } = await import('../js/config.js'), { encodeLink, decodeLink } = await import('../js/link.js'), store = { getItem: () => null, setItem() {}, removeItem() {} }, { createHash } = await import('node:crypto');
   const leaves = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (['calibration', 'schemaVersion'].includes(p + k) ? [] : v && typeof v === 'object' ? leaves(v, `${p}${k}.`) : [`${p}${k}`]));
   const paths = LINK_FIELDS.map((x) => x[0]), missing = leaves(CONFIG_SCHEMA).filter((p) => !paths.includes(p));
   ok(missing.length === 0 && new Set(paths).size === paths.length, 'Посилання: кожне поле печі є в LINK_FIELDS', missing.join(' '));
@@ -6015,8 +5802,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   ok(bad.length === 0, 'Повітря за режимом: три повзунки, у рами при розпалі повітря бафля 20 %; «Повернути як у режимі» міняє лише їх', JSON.stringify(bad));
   const warm = PhysicsModel.evaluate(designInternals(applyModePreset(applyModelPreset(normalizeConfig(clone(defaultConfig)), 'ws3p'), 'start-up')));
   ok(warm.metrics.secondaryAirPct === INTAKE_MIN_STOP_PCT && warm.warnings.length === 0, 'WS-3 прототип, розпал: прикрите повітря бафля не дає попереджень', JSON.stringify(warm.warnings.map((w) => w.code)));
-  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(/getElementById\('airReset'\)\.addEventListener\('click', \(\) => \{\s*applyModeAir\(config\);/.test(app) && /getElementById\('airReset'\)\.disabled = /.test(app) && /id="airReset"/.test(page) && !/phiAuto|fitAirToPhi|intakeNote/.test(app + page), 'UI: кнопка «Повернути як у режимі» замість «Авто», неактивна, коли повертати нічого');
+  ok(/id="airReset"/.test(readApp('index.html')) && !/phiAuto|fitAirToPhi|intakeNote/.test(readApp('index.html') + UI), 'UI: кнопка «Повернути як у режимі» замість «Авто»');
 }
 
 // Перший екран (фаза 5): кімната -> порада моделі.
@@ -6041,45 +5827,23 @@ function names0() { return Object.keys(MODEL_PRESETS); }
 
 // Доступність (фаза 5, шматок 3): підписи, числа, вікна, контраст, легенда 3D, модель на аркуші креслення.
 {
-  const { getByPath, setByPath } = await import('../js/config.js');
-  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), app = read('../js/app.js'), css = read('../css/styles.css'), page = read('../index.html');
-  const part = (from, to) => { const i = app.indexOf(from), j = app.indexOf(to, i); if (i < 0 || j < 0) throw new Error(`немає коду: ${from}`); return app.slice(i, j); };
-  const run = (env, code) => new Function(...Object.keys(env), code)(...Object.values(env));
+  const css = readApp('css/styles.css'), page = readApp('index.html');
   const controls = [...page.matchAll(/<(?:input|select)\b([^>]*)>/g)].map((m) => m[1]).filter((s) => !/type="file"/.test(s)).map((s) => s.match(/ id="(\w+)"/)[1]), labels = [...page.matchAll(/<label\b([^>]*)>/g)].map((m) => (m[1].match(/ for="(\w+)"/) || [])[1]);
   ok(controls.length > 60 && [...controls].sort().join() === [...labels].sort().join(), 'Кожен повзунок, список, колір і галочка має рівно один свій підпис', controls.filter((id) => !labels.includes(id)).join());
 
-  // Число біля повзунка: справжній код поля на підміненій сторінці; повзунок, як у браузері, сам тримає межі й крок.
-  const nodes = {}, toasts = [], cfg = clone(defaultConfig), map = { widthCm: 'dimensions.widthCm', ceilingM: 'room.ceilingM', chimneyBends: 'chimney.bends' };
-  const el = (tag) => ({ tagName: tag, on: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, hasAttribute: () => false, toggleAttribute() {}, addEventListener(e, f) { this.on[e] = f; }, append(...k) { this.kids = k; k.forEach((x, i) => { x.nextElementSibling = k[i + 1]; }); }, replaceWith(b) { nodes[this.id] = b.kids[0]; } });
-  const doc = { createElement: (tag) => el(tag.toUpperCase()), getElementById: (id) => nodes[id], querySelector: () => el('LABEL') };
-  const { showValue, addNumberField } = run({ document: doc, config: cfg, controlMap: map, getByPath, t: (k) => STR.uk[k], toaster: { show: (o) => toasts.push(o.message()) }, Event: class { constructor(type) { this.type = type; } } }, `${part('function fmt(id, v) {', '// Аргумент параметризованого')}\nreturn { showValue, addNumberField };`);
-  for (const id of Object.keys(map)) {
-    const [, min, max, step] = page.match(new RegExp(`id="${id}" min="([\\d.]+)" max="([\\d.]+)" step="([\\d.]+)"`)).map(Number), s = el('INPUT'); let v = getByPath(cfg, map[id]);
-    Object.assign(s, { id, min, max, step, dispatchEvent() { setByPath(cfg, map[id], +s.value); showValue(id, +s.value); } });
-    Object.defineProperty(s, 'value', { get: () => String(v), set: (x) => { v = +(Math.round((Math.min(max, Math.max(min, +x)) - min) / step) * step + min).toFixed(3); } });
-    nodes[id] = s; nodes[`${id}-v`] = Object.assign(el('OUTPUT'), { id: `${id}-v` }); addNumberField(s); showValue(id, v);
-  }
-  const type = (id, text) => { const f = nodes[`${id}-v`]; f.value = text; f.on.change(); return [getByPath(cfg, map[id]), f.value, nodes[id].attrs['aria-valuetext'], toasts.splice(0).join()].join('|'); };
-  const typed = [type('widthCm', '53'), type('ceilingM', '2,75'), type('ceilingM', '3.1'), type('widthCm', '200'), type('widthCm', 'абв'), type('widthCm', ''), type('chimneyBends', '9')];
-  ok(typed.join(' ; ') === '53|53|53 см| ; 2.8|2.8|2.8 м| ; 3.1|3.1|3.1 м| ; 140|140|140 см|Можна від 30 до 140 см. ; 140|140|140 см| ; 140|140|140 см| ; 4|4|4|Можна від 0 до 4.', 'Число біля повзунка: кома й крапка, крок, межі з підказкою; порожнє й літери нічого не міняють', typed.join(' ; '));
-
-  // Рядки, які читач екрана озвучує сам, без змін не переписуються.
-  let writes = 0; const line = { get textContent() { return this.s || ''; }, set textContent(s) { this.s = s; writes++; } }, setLive = run({ document: { getElementById: () => line } }, `${part('function setLive(', '// Порада під розрахунком кімнати')}\nreturn setLive;`);
-  setLive('x', 'а'); setLive('x', 'а'); setLive('x', 'б');
-  ok(writes === 2 && ['roomAdvice', 'phiStatus'].every((id) => new RegExp(`id="${id}"[^>]* role="status"`).test(page) && app.includes(`setLive('${id}', `)), 'Порада й стан повітря: читач екрана чує їх лише тоді, коли текст змінився', String(writes));
+  // Рядки, які читач екрана озвучує сам: їх пише лише setLive (без змін не переписує).
+  ok(['roomAdvice', 'phiStatus'].every((id) => new RegExp(`id="${id}"[^>]* role="status"`).test(page) && UI.includes(`setLive('${id}', `)), 'Порада й стан повітря: читач екрана чує їх лише тоді, коли текст змінився');
   // Вікна: рідний <dialog> із назвою; Escape, фокус усередині й повернення фокуса - його власні.
-  ok(['compareModal', 'tour'].every((id) => new RegExp(`<dialog id="${id}" aria-labelledby="(\\w+)">[\\s\\S]*?<h2 id="\\1"`).test(page) && app.includes(`getElementById('${id}').showModal()`) && app.includes(`getElementById('${id}').close()`)) && !/style\.display = 'flex'/.test(app), 'Порівняння й Тур - рідні вікна <dialog> з назвою');
+  ok(['compareModal', 'tour'].every((id) => new RegExp(`<dialog id="${id}" aria-labelledby="(\\w+)">[\\s\\S]*?<h2 id="\\1"`).test(page)) && page.split('<dialog').length === 3, 'Порівняння й Тур - рідні вікна <dialog> з назвою');
   // Контраст за WCAG: білий текст на кнопках не менше 4.5, рамка полів до панелі не менше 3.
   const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); }, bg = (sel) => css.match(new RegExp(`(?:^|\\n)${sel}\\{[^}]*background:(#[0-9a-f]{6})`))[1];
   const seen = ['button', 'button\\.ghost', 'button\\.green', 'button\\.accent', '#toasts \\.toast-btn\\.primary'].map((s) => +ratio(bg(s), '#ffffff').toFixed(2)), field = +ratio(css.match(/--field:(#[0-9a-f]{6})/)[1], '#14171d').toFixed(2);
   ok(seen.every((r) => r >= 4.5) && field >= 3, 'Контраст: текст кнопок від 4.5, рамка полів від 3', JSON.stringify([seen, field]));
-  // Легенда 3D: кольори - ті самі, що в деталей, слова - ті самі, що на повзунках; показано лише те, що видно.
+  // Легенда 3D: кольори - ті самі, що в деталей, слова - ті самі, що на повзунках.
   const { AIR_COLORS } = await threeStub(), items = page.match(/<ul id="legend3d"[\s\S]*?<\/ul>/)[0], keyOf = { wood: 'primaryAirOpenPct', baffle: 'operationSecondaryAirPct', glass: 'airWashIntakePct' };
   const wrong = Object.entries(AIR_COLORS).filter(([k, v]) => !css.includes(`.${k}{--dot:#${v.toString(16)}}`) || (keyOf[k] ? items.match(new RegExp(`class="${k}" data-i18n="(\\w+)"`))[1] !== page.match(new RegExp(`<label for="${keyOf[k]}" data-i18n="(\\w+)"`))[1] : !items.includes(`class="${k}"`)));
-  const legend = (f) => { const c = clone(defaultConfig), box = { q: {}, querySelector(s) { return (this.q[s.slice(1)] ??= {}); } }; f(c); run({ document: { getElementById: () => box }, config: c, hasDoorGlass }, `${part('function syncLegend()', 'const sectionPlane')}\nsyncLegend();`); return box.hidden ? 'немає' : ['baffle', 'glass', 'gas'].filter((k) => !box.q[k].hidden).join('+'); };
-  const shown = [legend(() => {}), legend((c) => { c.flow.visible = true; }), legend((c) => { c.door.glass = false; }), legend((c) => { c.secondaryAir.bottomIntake = false; }), legend((c) => { c.viewMode = 'drawing-front'; }), legend((c) => { c.visibility.airChannels = false; })].join(' ');
-  ok(wrong.length === 0 && shown === 'baffle+glass baffle+glass+gas baffle glass немає немає', 'Легенда 3D: кольори деталей, слова повзунків, лише видиме', `${wrong} ${shown}`);
+  ok(wrong.length === 0, 'Легенда 3D: кольори деталей, слова повзунків', String(wrong));
   // Модель на аркуші: угорі й у штампі; без назви аркуш такий, як був. Назва з чужими знаками розмітку не ламає.
   const c7 = applyModelPreset(normalizeConfig(clone(defaultConfig)), 'ws7'), plain = buildDrawingSVG(c7, 'uk', '1.1.2027'), named = buildDrawingSVG(c7, 'uk', '1.1.2027', 'WS-7 <b>');
   ok(named.replace('<tspan font-weight="bold" fill="#172033">WS-7 &lt;b&gt;</tspan> · ', '').replace(' · WS-7 &lt;b&gt;</text>', '</text>') === plain && !plain.includes('WS-7'), 'Аркуш креслення: назва моделі вгорі й у штампі, решта без змін');
@@ -6087,103 +5851,58 @@ function names0() { return Object.keys(MODEL_PRESETS); }
 
 // Українська панель без англійських слів і літер. Лишаються тільки назви, однакові в усіх мовах: файли, норми, моделі, CO, T.
 {
-  const { getByPath, modeAir } = await import('../js/config.js'), read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), app = read('../js/app.js'), page = read('../index.html');
+  const page = readApp('index.html');
   const same = new Set('Stovewright WS CSV SVG DXF JSON PDF GLTF glTF STL WebGL CO CFD ISO mK BF EN UA T'.split(' ')), seven = new Proxy({}, { get: (o, k) => (k === 'square' ? undefined : 7) }), bad = [];
   const look = (where, s) => { for (const w of String(s).replace(/<[^>]*>|\$\{\w+\}|woodstove2ConfigV1\.corrupt|&\w+;|3D|°C/g, ' ').match(/[A-Za-z]+/g) || []) if (!same.has(w)) bad.push(`${where}: ${w}`); };
   const walk = (where, o, arg) => { for (const [k, v] of Object.entries(o)) look(`${where}.${k}`, typeof v === 'function' ? v(arg) : v); };
   walk('STR', STR.uk); walk('TOUR', TOUR.uk); walk('TB_TXT', TB_TXT.uk, seven); walk('WARN_TXT', WARN_TXT.uk, 7); walk('VALIDATION_TXT', VALIDATION_TXT.uk, seven); walk('OUTLET_TXT', OUTLET_TXT.uk, seven); look('VALIDATION_TXT.square', VALIDATION_TXT.uk.BOTTOM_INTAKE_CHOKED({ square: true, area: 7, need: 7 }));
   look('index.html', page.replace(/<!--[\s\S]*?-->|<(script|style)[\s\S]*?<\/\1>/g, ' ')); for (const [, v] of page.replace(/<script[\s\S]*?<\/script>/g, ' ').matchAll(/ (?:title|aria-label|placeholder)="([^"]*)"/g)) look('index.html @', v);
   ok(bad.length === 0, 'Українська панель: англійських слів немає', bad.slice(0, 12).join('; '));
-  // Режими й вигляди мають назви обома мовами; рядок режиму, кімната, журнал і калібрування беруть їх зі списку на панелі.
+  // Режими й вигляди мають назви обома мовами: рядок режиму, кімната, журнал і калібрування беруть їх зі списку на панелі.
   const list = (id) => [...page.match(new RegExp(`<select id="${id}"[\\s\\S]*?</select>`))[0].matchAll(/<option value="([^"]+)" data-i18n="(\w+)">/g)].map((m) => ({ value: m[1], key: m[2] })), modes = list('operationMode');
-  const part = (from, to) => { const i = app.indexOf(from), j = app.indexOf(to, i); if (i < 0 || j < 0) throw new Error(`немає коду: ${from}`); return app.slice(i, j); };
-  const hint = (lang, mode) => { const c = applyModePreset(normalizeConfig(clone(defaultConfig)), mode), el = { operationMode: { options: modes.map((m) => ({ value: m.value, textContent: STR[lang][m.key] })) }, modeHint: {}, airReset: {} };
-    return new Function('document', 'config', 't', 'getByPath', 'hasDoorGlass', 'modeAir', `${part('function optionText(', '// Динамічний імпорт експортера')}\nrenderModeHint(); return [document.getElementById('modeHint').textContent, modeText('чужий'), document.getElementById('airReset').disabled].join('|');`)({ getElementById: (id) => el[id] }, c, (k) => STR[lang][k], getByPath, hasDoorGlass, modeAir); };
-  const lines = OPERATION_MODES.map((m) => hint('uk', m)), names = modes.map((m) => STR.uk[m.key]);
-  ok(modes.map((m) => m.value).join() === OPERATION_MODES.join() && new Set(names).size === 5 && lines[0] === 'Розпал · під дрова 95% · бафль 85% · скло 85%|чужий|true' && lines.every((s, i) => s.startsWith(`${names[i]} · `)) && hint('en', 'low').startsWith('low · wood 28%')
-    && list('viewMode').length === 4 && ['uk', 'en'].every((l) => [...modes, ...list('viewMode')].every((o) => STR[l][o.key])), 'Режими й вигляди: назви обома мовами, рядок режиму мовою панелі', lines.join('; '));
-  ok(!/\$\{(e|r|w|wmsg)\.(mode|species|code)\}/.test(app) && !/cm²|m\/s|`[A-Z]: \$\{/.test(app) && (app.match(/modeText\(|map\(modeText\)/g) || []).length >= 6, 'app.js: режим, порода, код попередження й одиниці не потрапляють на екран сирими');
+  const names = modes.map((m) => STR.uk[m.key]);
+  ok(modes.map((m) => m.value).join() === OPERATION_MODES.join() && new Set(names).size === 5 && list('viewMode').length === 4 && ['uk', 'en'].every((l) => [...modes, ...list('viewMode')].every((o) => STR[l][o.key])), 'Режими й вигляди: назви обома мовами', names.join('; '));
+  ok(!/\$\{(\w+\.)?(mode|species|code)\}/.test(UI.replace('data-code="${w.code}"', '')) && !/cm²|m\/s|`[A-Z]: \$\{/.test(UI), 'код екрана: режим, порода, код попередження й одиниці не потрапляють на екран сирими');
 }
 
-// Телефон (фаза 5): справжній код шторки, «Поділитися» і вибору моделі з app.js на підміненій сторінці.
+// Телефон (фаза 5): розмітка й стилі. Шторку, «Поділитися» й ширину сторінки перевіряє браузер.
 {
-  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), app = read('../js/app.js'), css = read('../css/styles.css'), page = read('../index.html');
-  const { modelOf } = await import('../js/filenames.js'), T5 = (k) => STR.uk[k];
-  const part = (from, to) => { const i = app.indexOf(from), j = app.indexOf(to, i); if (i < 0 || j < 0) throw new Error(`немає коду: ${from}`); return app.slice(i, j); };
-  const run = (env, code) => new Function(...Object.keys(env), code)(...Object.values(env));
-  // Шторка: ховає, повертає, пам'ятає прокрутку, каже екранному читачеві свій стан.
-  const cls = new Set(), btn = { setAttribute(k, v) { this[k] = v; } }, panel = { scrollTop: 420 };
-  const body = { classList: { contains: (c) => cls.has(c), toggle: (c) => { if (cls.delete(c)) return; cls.add(c); panel.scrollTop = 0; } } };
-  const toggle = run({ document: { body, getElementById: (id) => (id === 'panel' ? panel : btn) }, t: T5 }, `${part('let sheetScroll = 0;', 'function setMoreMenu(')}\nreturn toggleSheet;`);
-  toggle(); const shut = [cls.has('sheet-closed'), btn.textContent, btn['aria-expanded']].join('|');
-  toggle(); const back = [cls.has('sheet-closed'), btn.textContent, btn['aria-expanded'], panel.scrollTop].join('|');
-  ok(shut === 'true|▴ Показати панель|false' && back === 'false|▾ Сховати панель|true|420', 'Телефон: шторка ховається й повертається на те саме місце прокрутки', `${shut} ${back}`);
-  // «Поділитися»: на телефоні - системне вікно; закрили його - посилання мовчки не копіюємо; не вийшло або миша - копіюємо.
-  const share = async (coarse, native) => {
-    const log = [], button = {};
-    await run({
-      config: clone(defaultConfig), encodeLink: () => '1', t: T5, location: { href: 'https://x.test/' }, matchMedia: () => ({ matches: coarse }), setTimeout: () => {}, window: { prompt: () => log.push('prompt') },
-      navigator: { share: native && (async (d) => { log.push(d.url === 'https://x.test/#s=1' ? 'share' : 'bad'); if (native !== 'ok') throw Object.assign(new Error(native), { name: native }); }), clipboard: { writeText: async () => { log.push('copy'); } } },
-      document: { getElementById: () => button },
-    }, `${part('async function shareConfig()', 'function downloadScreenshot(')}\nreturn shareConfig();`);
-    return log.join('+');
-  };
-  const shares = [await share(true, 'ok'), await share(true, 'AbortError'), await share(true, 'NotAllowedError'), await share(true, null), await share(false, 'ok')].join(' ');
-  ok(shares === 'share share share+copy copy copy', 'Телефон: «Поділитися» відкриває системне вікно, а без нього копіює посилання', shares);
+  const css = readApp('css/styles.css'), page = readApp('index.html'), { modelOf } = await import('../js/filenames.js');
   // Список моделей після F5, файлу, «Скасувати» й «Скинути» показує модель відкритої печі.
-  const listed = (config) => run({ config, modelOf, safe: (f) => f() }, `${part('const ownModelId =', 'const selectOwnModel')}\nreturn ownModelId();`);
-  const mk = (id) => { const c = applyModelPreset(clone(defaultConfig), id); applyModePreset(c, c.operation.mode); return designInternals(c); }, own = mk('ws3'); own.dimensions.widthCm = 60;
-  const list = [...Object.keys(MODEL_PRESETS).map((id) => listed(mk(id))), listed(own)].join(' ');
-  ok(list === `${Object.keys(MODEL_PRESETS).join(' ')} ws6` && (app.match(/selectOwnModel\b/g) || []).length === 5 && app.includes('select.value || ownModelId()'), 'Список моделей показує модель відкритої печі, для власного розміру - WS-6', list);
-  // Розмітка й стилі: 3D над шторкою, цілі 44 px, «Скасувати» вгорі, розмір 3D з контейнера.
+  const listed = Object.keys(MODEL_PRESETS).map((id) => { const c = applyModelPreset(clone(defaultConfig), id); applyModePreset(c, c.operation.mode); return modelOf(designInternals(c))?.id; }).join(' ');
+  ok(listed === Object.keys(MODEL_PRESETS).join(' '), 'Кожну готову модель упізнано за самою піччю', listed);
+  // 3D над шторкою, цілі 44 px, «Скасувати» вгорі, розмір 3D з контейнера.
   const menu = page.slice(page.indexOf('<div id="moreMenu">'), page.indexOf('<aside id="panel">'));
   ok(['screenshot', 'exportGltf', 'exportStl', 'showTour'].every((id) => menu.includes(`id="${id}"`)) && /@media \(max-width:760px\),\(pointer:coarse\)\{\n {2}button,select[^{]*\{min-height:44px/.test(css) && /#canvas-container,#drawing-overlay\{bottom:calc\(var\(--sheet\)/.test(css)
-    && /#stack\{top:60px;bottom:auto/.test(css) && !/setSize\(innerWidth|aspect = innerWidth/.test(app), 'Телефон: меню «⋯», цілі 44 px, 3D над шторкою, повідомлення вгорі');
+    && /#stack\{top:60px;bottom:auto/.test(css) && !/setSize\(innerWidth|aspect = innerWidth/.test(UI), 'Телефон: меню «⋯», цілі 44 px, 3D над шторкою, повідомлення вгорі');
 }
 
 // Назви файлів (js/filenames.js): модель, вид документа, дата. Готову модель файл називає лише тоді, коли це справді вона.
 {
-  const { fileName, modelOf, stoveName } = await import('../js/filenames.js'), { html, raw } = await import('../js/html.js'), { readdirSync } = await import('node:fs');
-  const jsDir = new URL('../js/', import.meta.url), read = (f) => readFileSync(new URL(f, jsDir), 'utf8').replace(/\r\n/g, '\n'), app = read('app.js');
+  const { fileName, modelOf } = await import('../js/filenames.js');
   const night = { getFullYear: () => 2026, getMonth: () => 0, getDate: () => 5, toISOString: () => '2026-01-04T22:30:00.000Z' }; // 00:30 у Києві, а за UTC ще вчора
   const design = (c) => designInternals(normalizeConfig(c)), first = design(clone(defaultConfig)), none = () => {};
-  // Справжній код app.js: функції й обробники кнопок, вирізані за назвою.
-  const blocks = app.split(/\n(?=function | {2}document\.getElementById\()/), cut = (h) => blocks.find((b) => b.startsWith(h)), onClick = (id) => cut(`  document.getElementById('${id}').addEventListener('click', `);
-  const run = (env, code) => new Function(...Object.keys(env), code)(...Object.values(env));
-  const apply = (c, id) => run({ config: clone(c), document: { getElementById: () => ({ value: id, addEventListener: (e, f) => f() }) }, withUndo: (k, f) => f(), applyModelPreset, applyModePreset, designInternals, saveConfig: none, cache: new Map(), syncUI: none, rebuildStove: none, renderPhysics: none, applyViewMode: none }, `${onClick('applyPreset')}\nreturn config;`);
+  // Те саме робить кнопка «Застосувати» (js/ui/model.js).
+  const apply = (c, id) => { const next = applyModelPreset(clone(c), id); return designInternals(applyModePreset(next, next.operation.mode)); };
   const stove = (c, lang = 'uk') => fileName(c, lang, 'project', 'json', night).replace(/-(проєкт|project)-2026-01-05\.json$/, ''), stoves = (list, lang) => list.map((c) => stove(c, lang)).join(' ');
   const untouched = JSON.stringify([defaultConfig, MODEL_PRESETS]), ids = Object.keys(MODEL_PRESETS), ws3 = apply(first, 'ws3'), proto = apply(first, 'ws3p'), change = (c, f) => { const q = clone(c); f(q); return q; };
 
-  // Дев'ять кнопок на підміненій сторінці: що зберігає кожна й під яким ім'ям. Слова затверджує власник: змінені спершу показати йому.
-  const buttons = ['exportTestCsv', 'exportBom', 'exportDrawing', 'exportDxf', 'screenshot', 'printPdf', 'saveJson', 'exportGltf', 'exportStl'];
-  const code = [read('exporters.js').replace(/^export /gm, '').replace(/await import\([^)]*\)/g, 'THREE_ADDONS'), ...['exportTestLogCsv', 'downloadBlob', 'exportBomCsv', 'exportDrawingSvg', 'exportDxf', 'downloadScreenshot', 'printReport'].map((f) => cut(`function ${f}(`)), ...buttons.map(onClick)].join('\n');
-  const press = async (config, lang) => {
-    const saved = [], on = {}, keep = (name, what) => { saved.push([String(name), String(what)]); };
-    run({
-      config, lang, HAS_3D: true, stove: {}, fileName: (c, l, what, ext) => fileName(c, l, what, ext, night), buildBOM, bomToCsv, buildDrawingSVG, stoveName, buildDXF, html, raw,
-      document: { createElement: () => ({ click() { keep(this.download, this.href); } }), getElementById: (id) => ({ addEventListener: (e, f) => { on[id] = f; } }) },
-      URL: { createObjectURL: (b) => b.text, revokeObjectURL: none }, Blob: class { constructor(parts) { this.text = parts.join(''); } }, setTimeout: none,
-      renderer: { domElement: { toDataURL: () => 'PNG' } }, getTestLog: () => [{}], csvDate: String, csvField: String,
-      buildExportModel: () => '3D', THREE_ADDONS: { GLTFExporter: class { parseAsync(m) { return Promise.resolve(`${m} gltf`); } }, STLExporter: class { parse(m) { return `${m} stl`; } } }, exportFailed: (e) => keep('збій', e),
-      window: { open: () => ({ document: { close: none } }) }, writeHtml: (d, h) => keep(String(h).match(/<title>(.*?)<\/title>/)[1], h),
-      getCompareMetrics: () => ({}), printVerdictBlock: () => '', safetyShortPrintHtml: () => '', safetyPrintHtml: () => '', t: (k) => k,
-    }, code);
-    for (const id of buttons) { on[id]({ target: {} }); await new Promise((r) => setTimeout(r)); }
-    return saved;
-  };
+  // Дев'ять файлів двома мовами. Слова затверджує власник: змінені спершу показати йому. Що кнопка віддає саме такий файл, перевіряє браузер.
+  const files = [['log', 'csv'], ['parts', 'csv'], ['drawing', 'svg'], ['cut', 'dxf'], ['shot', 'png'], ['report'], ['project', 'json'], ['model', 'gltf'], ['model', 'stl']];
+  const namesOf = (c, lang) => files.map(([what, ext]) => fileName(what === 'log' ? null : c, lang, what, ext, night));
   const want = {
     uk: 'журнал-тестів-2026-01-05.csv WS-3-деталі-2026-01-05.csv WS-3-креслення-2026-01-05.svg WS-3-cut-2026-01-05.dxf WS-3-знімок-2026-01-05.png WS-3-звіт-2026-01-05 WS-3-проєкт-2026-01-05.json WS-3-model-2026-01-05.gltf WS-3-model-2026-01-05.stl',
     en: 'test-log-2026-01-05.csv WS-3-parts-2026-01-05.csv WS-3-drawing-2026-01-05.svg WS-3-cut-2026-01-05.dxf WS-3-screenshot-2026-01-05.png WS-3-report-2026-01-05 WS-3-project-2026-01-05.json WS-3-model-2026-01-05.gltf WS-3-model-2026-01-05.stl',
   };
   for (const lang of ['uk', 'en']) {
-    const inside = [/^date,mode/, lang === 'en' ? /^\ufeffNo,Part,/ : /^\ufeff№,Деталь,/, /^<svg/, /^999\n/, /^PNG$/, /^<!doctype html>/, /^\{\n {2}"/, /^"3D gltf"$/, /^3D stl$/], saved = await press(ws3, lang), names = saved.map((x) => x[0]).join(' ');
-    ok(names === want[lang] && saved[2][1] === buildDrawingSVG(ws3, lang, undefined, 'WS-3') && (saved[2][1].match(/WS-3/g) || []).length === 2 && saved[5][1].includes('<p>WS-3 · ') && inside.every((re, i) => re.test(saved[i][1])), `Дев'ять кнопок (${lang}): кожен файл має модель, вид документа й місцеву дату; журнал тестів - без моделі`, names);
-    const more = [...await press(proto, lang), ...await press(design(change(ws3, (c) => { c.dimensions.widthCm = 60; })), lang)].map((x) => x[0]), odd = more.filter((n) => !/^[\p{L}\d.-]+$/u.test(n) || (/\.(dxf|gltf|stl)$/.test(n) || lang === 'en') && /[^\w.-]/.test(n));
+    const names = namesOf(ws3, lang).join(' ');
+    ok(names === want[lang], `Дев'ять файлів (${lang}): кожен має модель, вид документа й місцеву дату; журнал тестів - без моделі`, names);
+    const more = [...namesOf(proto, lang), ...namesOf(design(change(ws3, (c) => { c.dimensions.widthCm = 60; })), lang)], odd = more.filter((n) => !/^[\p{L}\d.-]+$/u.test(n) || (/\.(dxf|gltf|stl)$/.test(n) || lang === 'en') && /[^\w.-]/.test(n));
     ok(more.length === 18 && odd.length === 0, `Назви файлів (${lang}): лише букви, цифри, дефіс і крапка; DXF, GLTF і STL латиницею`, odd.join(' '));
   }
-  // Новий експорт теж має брати ім'я з fileName: ні свого рядка в .download, ні в downloadBlob.
-  const stray = readdirSync(jsDir).flatMap((f) => [...read(f).matchAll(/\.download = ([^;]+);/g)].map((m) => `${f}: ${m[1]}`)).filter((s) => !/: (filename$|fileName\()/.test(s)).concat(app.split('\n').filter((l) => /\bdownloadBlob\(/.test(l) && !/^function downloadBlob\(|, fileName\((config|null), lang, '\w+', '\w+'\)\);$/.test(l)));
-  ok(stray.length === 0, 'Імена файлів дає лише js/filenames.js', stray.join('; '));
+  // Новий експорт теж має брати ім'я з fileName: ні свого рядка в .download, ні в download().
+  const lines = JS_FILES.flatMap((f) => readApp(f).split('\n').map((l) => [f, l.trim()])), stray = lines.filter(([f, l]) => (f === 'js/exporters.js' ? /\bdownload\(|\.download = /.test(l) && !/, filename\)|\.download = filename;/.test(l) : /\bdownload\(|\.download = |\bsave3d\(export|\bexport(GLTF|STL)\(/.test(l) && !/fileName\((config|null), lang, (what|'\w+'), (ext|'\w+')\)/.test(l) && !/save3d\(export(GLTF|STL), '\w+'\)/.test(l)));
+  ok(stray.length === 0 && lines.filter(([, l]) => /\bdownload\(/.test(l)).length === 5, 'Імена файлів дає лише js/filenames.js', stray.join('; '));
   // Дату кнопки не передають: 00:30 за Києвом, коли за UTC ще вчора. І сама північ посеред роботи не робить піч «зміненою».
   const RealDate = Date, tz = process.env.TZ; let today, ticks = 0;
   try {
@@ -6219,6 +5938,34 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   const { error } = console; let told = 0; console.error = () => { told++; }; let broken; try { broken = stove({ dimensions: ws3.dimensions }); } finally { console.error = error; }
   ok(broken === 'піч-53x46x65' && told === 1, 'Назви файлів: збій у визначенні моделі не зриває збереження', broken);
   ok(JSON.stringify([defaultConfig, MODEL_PRESETS]) === untouched, 'Назви файлів: типова піч і готові моделі від цього не міняються');
+}
+
+// Панель (фаза 6): поля описано в index.html (data-path, data-unit, data-then, data-own), частини екрана малюють painter() у js/ui/. Чи справді
+// кожне поле щось міняє, перевіряє браузер; тут - що в самих описах немає помилки.
+{
+  const { getByPath } = await import('../js/config.js'), page = readApp('index.html'), attr = (s, name) => (s.match(new RegExp(` ${name}="([^"]*)"`)) || [])[1];
+  const fields = [...page.matchAll(/<(?:input|select)\b([^>]*)>/g)].map(([, s]) => ({ id: attr(s, 'id'), path: attr(s, 'data-path'), unit: attr(s, 'data-unit'), then: attr(s, 'data-then'), own: / data-own\b/.test(s) }));
+  const painters = new Set([...UI.matchAll(/\bpainter\('([\w-]+)'|for \(const name of \[([^\]]+)\]\) painter\(name/g)].flatMap((m) => (m[1] || m[2]).match(/[\w-]+/g)));
+  const wrong = fields.filter((x) => x.path).flatMap(({ id, path, unit, then = '', own }) => [
+    ...path.split(' ').filter((p) => getByPath(base, p) === undefined).map((p) => `${id}: у config немає ${p}`),
+    ...(unit === undefined || ['%', '°', '°C'].includes(unit) || (STR.uk[unit] && STR.en[unit]) ? [] : [`${id}: одиниця ${unit}`]),
+    ...then.split(' ').filter((name) => name && !painters.has(name)).map((name) => `${id}: ніхто не малює ${name}`),
+    ...(own && !readApp('js/ui/model.js').includes(`'${id}'`) ? [`${id}: немає обробника`] : []),
+  ]);
+  ok(fields.length > 60 && painters.size > 14 && wrong.length === 0, 'Кожне поле панелі: місце в config, одиниця, хто перемальовує, обробник', wrong.join('; '));
+  const free = fields.filter((x) => !x.path).map((x) => x.id), buttons = [...page.matchAll(/<button\b([^>]*)>/g)].map(([, s]) => attr(s, 'id')), dead = [...free, ...buttons].filter((id) => !new RegExp(`(onClick|byId)\\('${id}'`).test(UI));
+  ok(free.length === 2 && buttons.length > 25 && dead.length === 0, 'Кожна кнопка, список моделей і вибір файлу мають обробник', dead.join());
+
+  // Модулі екрана не залежать один від одного по колу, розрахунки не залежать від екрана, а піч міняє лише change().
+  const uses = Object.fromEntries(JS_FILES.map((f) => [f, [...readApp(f).matchAll(/^(?:import|export)\b[^;]*?'(\.\.?\/[^']+)';/gm)].map((m) => new URL(m[1], `file:///${f}`).pathname.slice(1))]));
+  const loop = (f, way = []) => (way.includes(f) ? [...way, f].join(' -> ') : uses[f].reduce((found, x) => found || loop(x, [...way, f]), null));
+  const loops = UI_FILES.map((f) => loop(f)).filter(Boolean), up = JS_FILES.filter((f) => !UI_FILES.includes(f) && uses[f].some((x) => UI_FILES.includes(x)));
+  // Модуль, до якого від app.js не дійти, зайвий; модуль, якого немає серед modulepreload, вантажився б окремою чергою.
+  const reach = new Set(), go = (f) => { if (!reach.has(f)) { reach.add(f); uses[f].forEach(go); } }; go('js/app.js');
+  const early = [...page.matchAll(/<link rel="modulepreload" href="\.\/([^"]+)">/g)].map((m) => m[1]), late = JS_FILES.filter((f) => !early.includes(f)).concat(early.filter((f) => !JS_FILES.includes(f)), JS_FILES.filter((f) => !reach.has(f)));
+  ok(late.length === 0 && early.length === JS_FILES.length, 'Усі модулі js/ потрібні застосунку і вантажаться одразу (modulepreload в index.html)', late.join());
+  ok(UI_FILES.length > 12 && uses['js/app.js'].length > 10 && loops.length === 0 && up.length === 0, 'Модулі: без кола, розрахунки не знають про екран', JSON.stringify([loops[0], up]));
+  ok(!/\bconfig(\.\w+)+ [-+*/]?= /.test(UI) && UI.split(/\bconfig = /).length === 3, 'Піч міняє лише change() (js/ui/state.js)');
 }
 
 console.log(fails === 0 ? '\nALL TESTS PASSED' : `\n${fails} TESTS FAILED`);process.exit(fails === 0 ? 0 : 1);

@@ -18,6 +18,8 @@ const BROWSER_GLOBALS = {
   Node: 'readonly', FormData: 'readonly',
 };
 const NODE_GLOBALS = { console: 'readonly', process: 'readonly', URL: 'readonly', Blob: 'readonly' };
+// Перевірка в браузері (tests/smoke.*.mjs): частина її коду виконується на сторінці.
+const PAGE_GLOBALS = Object.fromEntries(['WebSocket', 'DataTransfer', 'File', 'KeyboardEvent', 'PointerEvent', 'NodeFilter', 'HTMLCanvasElement', 'HTMLAnchorElement'].map((name) => [name, 'readonly']));
 
 export default [
   { ignores: ['node_modules/**', '**/*.min.js'] },
@@ -33,11 +35,13 @@ export default [
       'no-const-assign': 'error',
       'no-self-assign': 'error',
       'no-unreachable': 'error',
+      // change((cfg) => cfg.x = 1) повернув би 1 замість печі (js/ui/state.js): потрібні дужки { }.
+      'no-return-assign': 'error',
     },
   },
   {
-    files: ['tests/**/*.js', '*.js'],
-    languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...BROWSER_GLOBALS, ...NODE_GLOBALS } },
+    files: ['tests/**/*.{js,mjs}', '*.js'],
+    languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...BROWSER_GLOBALS, ...NODE_GLOBALS, ...PAGE_GLOBALS } },
     rules: { 'no-undef': 'error', 'no-unused-vars': ['warn', { args: 'none' }] },
   },
 ];

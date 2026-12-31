@@ -10,7 +10,7 @@ import { SAFETY_TXT, SAFETY_DXF_NOTE } from './i18n.js';
 import { html } from './html.js';
 
 // Ключ повідомлення в #notices про конфіг із чужого посилання. Його текст не лежить у STR (інакше це був би дубль
-// короткого рядка): app.js бере його через safetyNoticeText().
+// короткого рядка): js/ui/notices.js бере його через safetyNoticeText().
 export const SAFETY_SHARED_NOTICE_KEY = 'safetyShared';
 // Те саме для конфігу, завантаженого з файлу JSON (кнопка «JSON ⤒»): він такий самий неперевірений, як чужий лінк.
 export const SAFETY_IMPORT_NOTICE_KEY = 'safetyImported';
@@ -95,7 +95,7 @@ export function importedNoticeText(lang = 'uk') {
   const d = dict(lang);
   return `${d.shortLine} ${d.importedExtra}`;
 }
-// Текст повідомлення за ключем; null — це не ключ безпеки (тоді app.js бере звичайний переклад із STR).
+// Текст повідомлення за ключем; null — це не ключ безпеки (тоді js/ui/notices.js бере звичайний переклад із STR).
 export function safetyNoticeText(key, lang = 'uk') {
   if (key === SAFETY_SHARED_NOTICE_KEY) return sharedNoticeText(lang);
   if (key === SAFETY_IMPORT_NOTICE_KEY) return importedNoticeText(lang);
@@ -122,7 +122,7 @@ export function renderSafetyHtml(data, { print = false } = {}) {
 export const safetyHtml = (lang = 'uk') => renderSafetyHtml(safetyData(lang));
 
 // Окрема сторінка друку з повною інструкцією: розрив сторінки задано в самому елементі (а не в CSS вікна звіту), тож
-// він працює незалежно від стилів, які додасть app.js.
+// він працює незалежно від стилів, які додасть js/ui/documents.js.
 export function safetyPrintHtml(lang = 'uk') {
   return html`<section class="safety-print" style="page-break-before:always;break-before:page">${renderSafetyHtml(safetyData(lang), { print: true })}</section>`;
 }

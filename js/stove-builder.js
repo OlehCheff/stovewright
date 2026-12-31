@@ -526,7 +526,7 @@ export function buildStove(cfg, cache = new Map()) {
       : { color: 0xef7d32, pts: [V(0, baffleY - 6, d / 2 - baffleGap * 0.5), V(0, baffleY + 4, d / 2 - baffleGap * 0.5), V(0, baffleY + 5, chimZ), V(0, h + 8, chimZ)] },
   ];
   // Окрема іменована група — щоб стрілки/крапки потоків надійно вирізались
-  // з GLTF/STL-експорту (buildExportModel у app.js фільтрує за назвою вузла).
+  // з GLTF/STL-експорту (exportModel у js/ui/scene.js фільтрує за назвою вузла).
   const aeroFlow = new THREE.Group(); aeroFlow.name = 'aeroFlow'; shell.add(aeroFlow);
   const aeroParticles = [];
   const aeroMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false });
@@ -563,7 +563,7 @@ export function buildStove(cfg, cache = new Map()) {
   }
   chamber.add(flame);
   // P8: дрова + жар на поду — дешева, суто візуальна деталь (у STL/GLTF не
-  // йде: innerChamber виключено в buildExportModel, app.js). Три поліна:
+  // йде: innerChamber виключено в exportModel, js/ui/scene.js). Три поліна:
   // два на поду, одне зверху навхрест, плюс плаский жар під ними.
   const logs = new THREE.Group(); logs.name = 'logsGroup';
   const logM = new THREE.MeshStandardMaterial({ color: 0x3a2415, roughness: 0.9, metalness: 0 });
@@ -708,7 +708,7 @@ export function buildStove(cfg, cache = new Map()) {
 
   // ---- ДИМОХІД + КОМІР ----
   // Завжди Group: у заднього виходу й у маршруті «у стінний димохід» труба
-  // складається з кількох ділянок, а app.js керує нею як одним вузлом
+  // складається з кількох ділянок, а js/ui/scene.js керує нею як одним вузлом
   // (видимість, explode). Абсолютна висота верху труби однакова для всіх
   // варіантів — так порівняння виходів чесне (та сама вертикаль).
   const chimney = new THREE.Group(); chimney.name = 'chimney';
@@ -796,7 +796,7 @@ export function buildStove(cfg, cache = new Map()) {
     }
   }
 
-  // Теплові зони — окремий напівпрозорий шар; колір задає PhysicsModel (app.js, temperatures.js).
+  // Теплові зони — окремий напівпрозорий шар; колір задає PhysicsModel (js/ui/scene.js, temperatures.js).
   const thermalZones = new THREE.Group(); thermalZones.name = 'thermalZones';
   const zoneMat = () => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
   // Рама: топка - до її низу біля задньої стінки, зона над бафлем - від середини його верху до кришки.
@@ -814,7 +814,7 @@ export function buildStove(cfg, cache = new Map()) {
   zoneChimney.name = 'zoneChimney'; thermalZones.add(zoneChimney);
   thermalZones.visible = false; shell.add(thermalZones);
 
-  // Дим у димоході: частинки, анімуються в app.js.
+  // Дим у димоході: частинки, анімуються в js/ui/scene.js.
   const smoke = new THREE.Group(); smoke.name = 'smoke';
   const smokeParticles = [];
   const smokeMat = mat(cache, 'smoke', () => new THREE.MeshBasicMaterial({ color: 0x9aa3b2, transparent: true, opacity: 0.22, depthWrite: false }));
