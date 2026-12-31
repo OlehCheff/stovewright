@@ -3,7 +3,7 @@
 // в node (побічні ефекти), а ця логіка має тестуватись. Жодна помилка тут не має
 // лишити порожню панель: на крайній випадок повертається типова піч + повідомлення.
 import { STORAGE_KEY, LEGACY_KEYS, defaultConfig, normalizeConfig, deepMerge } from './config.js';
-import { parseConfigText, parseShareValue, applyImported } from './sanitize.js';
+import { parseConfigText, parseShareValue, parseLinkValue, applyImported } from './sanitize.js';
 import { isCalibrationCurrent } from './calibration.js';
 import { designInternals } from './autodesign.js';
 
@@ -74,9 +74,10 @@ export function bootState({ hash = '', storage = getStorage() } = {}) {
     savedDesign = config !== null; // піч уже спроєктована раніше
     if (config === null) config = defaults();
 
-    if (typeof hash === 'string' && hash.startsWith('#config=')) {
+    const short = typeof hash === 'string' && hash.startsWith('#s='); // «#config=» - старі довгі посилання
+    if (short || (typeof hash === 'string' && hash.startsWith('#config='))) {
       clearHash = true; // лінк не лишається в адресі ні після успіху, ні після помилки
-      const r = parseShareValue(hash.slice(8));
+      const r = short ? parseLinkValue(hash.slice(3)) : parseShareValue(hash.slice(8));
       if (r.ok) {
         previous = structuredClone(config);
         config = applyImported(config, r.patch);

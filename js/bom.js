@@ -755,8 +755,9 @@ export function buildDXF(cfg, lang = 'uk') {
   return buildDXFExport(cfg).text;
 }
 
+// name - назва печі для аркуша (stoveName): передає той, хто зберігає; тут її не шукаємо, бо пошук сам порівнює креслення.
 // Технічне креслення у SVG, розміри в мм: види з js/drawing.js, праворуч шви, посадки й технічні вимоги, унизу штамп і футер безпеки.
-export function buildDrawingSVG(cfg, lang = 'uk', date = new Date().toLocaleDateString()) {
+export function buildDrawingSVG(cfg, lang = 'uk', date = new Date().toLocaleDateString(), name = '') {
   const steelMm = cfg.materials.steelThicknessMm;
   const steelCm = steelMm / 10;
   const brickT = Math.min(cfg.materials.firebrickThicknessCm, 12);
@@ -813,7 +814,7 @@ export function buildDrawingSVG(cfg, lang = 'uk', date = new Date().toLocaleDate
   const totalW = round(panelX + panelW + margin, 1);
   const titleBlock = `
     <line x1="${margin}" y1="${tbY}" x2="${totalW - margin}" y2="${tbY}" stroke="#172033" stroke-width="1"/>
-    <text x="${margin}" y="${tbY + 16}" font-size="11" font-weight="bold" fill="#172033">${tx.tb.title}</text>
+    <text x="${margin}" y="${tbY + 16}" font-size="11" font-weight="bold" fill="#172033">${tx.tb.title}${name && ` · ${esc(name)}`}</text>
     <text x="${margin}" y="${tbY + 32}" font-size="9" fill="#555">${tx.tb.steel} ${steelMm} ${tx.tolUnit} · ${tx.tb.mass} ${massKg} ${tx.tb.kg} · ${tx.tb.scale} · ${tx.tb.date} ${date}</text>
     <text x="${margin}" y="${tbY + 48}" font-size="9.5" font-style="italic" fill="#8a4b00">${esc((STR[lang] || STR.uk).transitionDisclaimerShort)}</text>
   `;
@@ -838,7 +839,7 @@ export function buildDrawingSVG(cfg, lang = 'uk', date = new Date().toLocaleDate
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" font-family="Arial">
     <rect width="${totalW}" height="${totalH}" fill="#fff"/>
     <text x="${margin}" y="${30}" font-size="14" font-weight="bold" fill="#172033">${title}</text>
-    <text x="${margin}" y="${48}" font-size="10" fill="#666">${sub}</text>
+    <text x="${margin}" y="${48}" font-size="10" fill="#666">${name && `<tspan font-weight="bold" fill="#172033">${esc(name)}</tspan> · `}${sub}</text>
     <g id="views" data-scale="${views.scale}">${views.svg}</g>
     <text x="${panelX}" y="${weldsTop}" font-size="11" font-weight="bold" fill="#172033">${tx.weldsTitle}</text>
     ${weldRowsSvg}

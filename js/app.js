@@ -1,20 +1,21 @@
 // woodstove2 app: сцена + UI + креслення SVG + тур + експорт
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { defaultConfig, saveConfig, normalizeConfig, applyModePreset, applyModelPreset, validateConfig, rearOutletLayout, encodeConfig, getByPath, setByPath, hasDoorGlass, OPERATION_PRESETS, MODEL_PRESETS } from './config.js';
-import { PhysicsModel, compareOutlets, fitAirToPhi, MODEL_VERSION } from './physics-model.js';
+import { defaultConfig, saveConfig, normalizeConfig, applyModePreset, modeAir, applyModeAir, applyModelPreset, validateConfig, rearOutletLayout, getByPath, setByPath, hasDoorGlass, OPERATION_PRESETS, MODEL_PRESETS } from './config.js';
+import { PhysicsModel, compareOutlets, MODEL_VERSION } from './physics-model.js';
 import { bootState } from './persist.js';
+import { encodeLink } from './link.js';
 import { parseConfigText, applyImported, LIMITS } from './sanitize.js';
 import { buildStove, disposeGroup } from './stove-builder.js';
 import { exportGLTF, exportSTL } from './exporters.js';
-import { fileName, modelOf } from './filenames.js';
+import { fileName, stoveName, modelOf } from './filenames.js';
 import { buildBOM, bomToCsv, buildDrawingSVG, buildDXF } from './bom.js';
 import { buildSpec } from './spec.js';
 import { calibrateFromLog, isCalibrationCurrent, evaluateCalibration, detectJournalDesync, refreshLogPredictions, emptyCalibration, mergeCalibration, configSnapshot } from './calibration.js';
 import { designInternals } from './autodesign.js';
-import { PURPOSES, requiredPowerKw, roomVolume, sizeStoveForPower, evaluateRoom } from './room.js';
+import { PURPOSES, requiredPowerKw, roomVolume, sizeStoveForPower, evaluateRoom, adviseModel, modelForRoom } from './room.js';
 import { computeTestBurnCore, checkTestBurnPlausibility } from './test-burn.js';
-import { configVerdict, phiGaugeState, PHI_TARGET } from './thresholds.js';
+import { configVerdict, phiGaugeState } from './thresholds.js';
 import { STR, TB_TXT, WARN_TXT, WARN_ARG, VALIDATION_TXT, OUTLET_TXT, TOUR, getLang, setLang } from './i18n.js';
 import { html, raw, setHtml, writeHtml } from './html.js';
 import { JOURNAL_KEY, JOURNAL_MAX, parseJournal, appendEntry, csvField, csvDate } from './journal.js';
@@ -35,7 +36,7 @@ const safe = (fn, label = '') => { try { return fn(); } catch (e) { console.erro
 // давав іншу піч, ніж у сесії).
 const boot = bootState({ hash: location.hash });
 let config = boot.config;
-// Прибираємо #config з адреси завжди (і після помилки): інакше він перекриватиме
+// Прибираємо #s / #config з адреси завжди (і після помилки): інакше він перекриватиме
 // подальші правки та «Скинути» після F5.
 if (boot.clearHash) { try { history.replaceState(null, '', location.pathname + location.search); } catch { /* ignore */ } }
 const cache = new Map(); // кеш матеріалів
@@ -124,6 +125,13 @@ function applyNo3dState() {
   });
 }
 
+// Метал відбиває оточення, а без нього стінки й дверцята чорні на чорному: рівне світло з усіх боків робить їх видимими.
+if (HAS_3D) {
+  const sky = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer);
+  sky.background = new THREE.Color(0xffffff);
+  scene.environment = pmrem.fromScene(sky).texture; pmrem.dispose();
+  renderer.domElement.setAttribute('role', 'img');
+}
 scene.add(new THREE.AmbientLight(0xffffff, 0.55));
 const key = new THREE.DirectionalLight(0xffffff, 1.6);
 key.position.set(150, 230, 130); key.castShadow = true;
@@ -139,7 +147,7 @@ const sectionFill = new THREE.PointLight(0xfff1e0, 0.9, 0, 0);
 camera.add(sectionFill); scene.add(camera);
 
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400),
-  new THREE.MeshStandardMaterial({ color: config.colors.floor, roughness: 0.92 }));
+  new THREE.MeshStandardMaterial({ color: config.colors.floor, roughness: 0.92, envMapIntensity: 0.25 })); // підлога темніша за піч
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const grid = new THREE.GridHelper(1200, 120, 0x3a4150, 0x232833); grid.position.y = 0.05; scene.add(grid);
 const axes = new THREE.AxesHelper(80); scene.add(axes);
@@ -173,6 +181,13 @@ function applyVisibility() {
   refs.airSystems.visible = config.visibility.airChannels;
   refs.chimney.visible = refs.collar.visible = config.visibility.chimney;
   if (refs.flow) refs.flow.visible = config.flow.visible;
+  syncLegend();
+}
+// Легенда кольорів: лише те, що зараз справді видно, - ручки заслінок і стрілки потоків.
+function syncLegend() {
+  const box = document.getElementById('legend3d'), flow = config.flow.visible, knobs = config.visibility.airChannels;
+  box.hidden = config.viewMode !== '3d' || !(knobs || flow);
+  for (const [name, on] of Object.entries({ baffle: flow || config.secondaryAir.bottomIntake !== false, glass: hasDoorGlass(config), gas: flow })) box.querySelector(`.${name}`).hidden = !on;
 }
 const sectionPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
 // P1: фальш-кришки розрізу. Замість порожнистих зрізаних боксів (просто
@@ -281,6 +296,7 @@ function applyViewMode() {
   // Без WebGL видові режими (вони спираються на камеру/контроли) не працюють; збережений
   // viewMode не чіпаємо, щоб він повернувся на пристрої з WebGL.
   if (!HAS_3D) { overlay.style.display = 'none'; return; }
+  syncLegend();
   if (m === '3d') { overlay.style.display = 'none'; controls.enabled = true; camera.up.set(0, 1, 0); syncCamera(true); applyGrid(); return; }
   const def = DRAW_DEFS[m]; if (!def) return;
   controls.enabled = false;
@@ -392,7 +408,7 @@ function renderPhysics() {
   document.getElementById('m-flue-loss').textContent = `${r.metrics.flueLossPct}%`;
   document.getElementById('m-thermal-eff').textContent = `${r.metrics.combustionEfficiencyPct}% → ${r.metrics.efficiencyPct}%`;
   document.getElementById('m-secondary-active').textContent = r.metrics.secondaryActive ? t('secActive') : t('secInactive');
-  document.getElementById('m-equiv-ratio').textContent = `${r.metrics.equivalenceRatio} (λ${r.metrics.lambda})`;
+  document.getElementById('m-equiv-ratio').textContent = `${r.metrics.lambda} (${r.metrics.equivalenceRatio})`;
   document.getElementById('m-tertiary-area').textContent = `${r.metrics.tertiaryAreaCm2} cm²`;
   // Нижній вхід secondary: «відкрито / повна» і послідовна площа шляху.
   // Прочерк — коли каналу фізично немає (низькі ніжки або опція вимкнена).
@@ -765,7 +781,7 @@ function exportBomCsv() {
 }
 
 function exportDrawingSvg() {
-  const svg = buildDrawingSVG(config, lang);
+  const svg = buildDrawingSVG(config, lang, undefined, stoveName(config, lang, t('unitCm')));
   downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), fileName(config, lang, 'drawing', 'svg'));
 }
 
@@ -782,41 +798,16 @@ function updateRoomRows() {
 }
 
 function renderPhiGauge(m, mode = config.operation.mode) {
-  const marker = document.getElementById('phiMarker');
-  const label = document.getElementById('phiLabel');
-  const status = document.getElementById('phiStatus');
-  if (!marker || !label || !status) return;
-  const phi = m.equivalenceRatio;
-  // Те саме округлення до 2 знаків, що й у MIX_RICH/MIX_LEAN (модель віддає готове значення).
-  const phi2 = m.equivalenceRatio2;
-  // Мапа Φ → позиція 0–100% на шкалі: Φ=0.1 → 0, Φ=1.0 → 100%.
-  const left = clamp((phi - 0.1) / 0.9, 0, 1) * 100;
-  marker.style.left = `${left}%`;
-  // Статус порівнюємо з тим самим округленням (2 знаки), що й підпис: інакше Φ 0.504
-  // показувало б «Φ = 0.50» поруч із «Φ > 0.5 — мало повітря».
-  const phiShown = phi2;
-  // Стан узгоджено з MIX_RICH/MIX_LEAN у «Проблемах» (phiGaugeState, thresholds.js):
-  // «ризик» лише там, де є попередження; буфер і навмисні режими — нейтрально.
-  const st = phiGaugeState(phiShown, mode);
+  const marker = document.getElementById('phiMarker'), status = document.getElementById('phiStatus');
+  if (!marker || !status) return;
+  // Шкала - у скільки разів повітря більше за мінімум (λ від 1 до 3.5): додали повітря - позначка йде праворуч, «добре» посередині.
+  marker.style.left = `${clamp((m.lambda - 1) / 2.5, 0, 1) * 100}%`;
+  // Стан за тим самим округленим Φ, що й MIX_RICH/MIX_LEAN у «Проблемах» (phiGaugeState, thresholds.js).
+  const st = phiGaugeState(m.equivalenceRatio2, mode);
   marker.style.background = st.tone === 'ok' ? '#22c55e' : st.tone === 'soft' ? '#eab308' : '#f97316';
-  label.textContent = `Φ = ${phiShown.toFixed(2)}`;
-  const phiSpan = document.createElement('span');
-  if (st.tone === 'ok') phiSpan.style.color = '#86efac';
-  // Тексти «мало / забагато повітря» радять крутити air-wash; без скла його немає - окремий варіант.
-  phiSpan.textContent = t(!hasDoorGlass(config) && (st.key === 'phiRich' || st.key === 'phiLean') ? `${st.key}NoWash` : st.key);
-  status.replaceChildren(phiSpan);
-}
-
-function autoPhi() {
-  // Поєднання primary/secondary/air-wash intake, що дає Φ найближче до 0.45
-  // (λ із площ: air-wash — третій важіль, див. fitAirToPhi у physics-model.js).
-  const best = fitAirToPhi(config, PHI_TARGET);
-  if (best) {
-    config.primaryAir.openPct = best.primaryPct;
-    config.operation.secondaryAirPct = best.secondaryPct;
-    config.airWash.intakePct = best.washIntakePct;
-    saveConfig(config); cache.clear(); syncUI(); rebuildStove(); renderPhysics(); applyViewMode();
-  }
+  status.style.color = st.tone === 'ok' ? '#86efac' : '';
+  // Поради радять повітря на скло; дверцята без скла його не мають - там окремий текст.
+  setLive('phiStatus', t(!hasDoorGlass(config) && (st.key === 'phiRich' || st.key === 'phiLean') ? `${st.key}NoWash` : st.key));
 }
 
 function renderRoomSummary(prepared = null) {
@@ -824,6 +815,18 @@ function renderRoomSummary(prepared = null) {
   if (!target) return;
   const r = prepared || evaluateRoom(config);
   setHtml(target, html`${t('roomVolume')}: <b>${r.volume} ${t('unitM3')}</b> · ${t('roomNeed')}: <b>${r.targetKw} ${t('unitKw')}</b> · ${t('roomActual')}: <b>${r.actualKw} ${t('unitKw')}</b> (${t('roomForMode')} ${r.mode}) <span class="${r.status === 'low' ? 'bad' : r.status === 'oversized' ? 'warn' : 'ok'}">${roomStatusText(r)}</span>`);
+  safe(() => renderRoomAdvice(r), 'roomAdvice');
+}
+// Рядки, які читач екрана озвучує сам (role="status"): без змін не чіпаємо, інакше він повторював би те саме на кожен рух повзунка.
+function setLive(id, text) { const el = document.getElementById(id); if (el.textContent !== text) el.textContent = text; }
+// Порада під розрахунком кімнати: відкрита піч підходить, або яку готову модель поставити.
+const modelName = (id) => t(MODEL_PRESETS[id].labelKey).split(' · ')[0];
+function renderRoomAdvice(r) {
+  const button = document.getElementById('useModel'), best = r.status === 'ok' ? null : adviseModel(config);
+  const key = r.status === 'ok' ? 'roomFits' : !best ? 'roomNone' : best.room.status === 'oversized' ? 'roomTooSmall' : 'roomAdvise';
+  setLive('roomAdvice', t(key).replace('${model}', best ? modelName(best.id) : '').replace('${kw}', best ? best.room.actualKw : ''));
+  button.hidden = key !== 'roomAdvise';
+  if (!button.hidden) { button.dataset.model = best.id; button.textContent = t('roomUse').replace('${model}', modelName(best.id)); }
 }
 
 function fitRoomToStove() {
@@ -874,7 +877,7 @@ function setMoreMenu(open) {
 
 async function shareConfig() {
   const url = new URL(location.href);
-  url.hash = `config=${encodeConfig(config)}`;
+  url.hash = `s=${encodeLink(config)}`;
   // На телефоні - системне вікно (месенджери, пошта). Закрили його самі - нічого більше не робимо.
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     try { await navigator.share({ title: t('title'), url: url.href }); return; } catch (e) { if (e.name === 'AbortError') return; }
@@ -931,7 +934,7 @@ function printReport() {
     // Статичний <script> і <style> - константи з коду (raw); усе динамічне екранується в html``.
     const img = dataUrl ? html`<img id="repImg" src="${dataUrl}">` : '';
     const printJs = dataUrl ? raw(`<script>document.getElementById('repImg').onload=function(){window.print()}<\/script>`) : raw('<script>window.print()<\/script>');
-    writeHtml(report.document, html`<!doctype html><html lang="${lang}"><head><title>${fileName(config, lang, 'report')}</title><style>body{font:14px Arial;color:#172033;padding:24px}h1{font-size:22px}img{max-width:100%;max-height:340px;background:#101318;border-radius:10px}table{border-collapse:collapse;margin-top:14px}td{border-bottom:1px solid #ddd;padding:7px 14px 7px 0}.safety-print h2{font-size:18px;margin:0 0 10px}.safety-print p,.safety-print ol{font-size:13px;line-height:1.45;max-width:760px}.safety-print p{margin:0 0 12px}.safety-print ol{padding-left:22px}.safety-print li{margin:0 0 8px;break-inside:avoid;page-break-inside:avoid}</style></head><body><h1>🔥 Stovewright</h1><p>${new Date().toLocaleString()}</p>${safetyShortPrintHtml(lang)}${img}${printVerdictBlock()}<table>${rows}</table><p style="font-size:11px;color:#555;font-style:italic;margin:6px 0 0">${t('calcNote')}</p><p style="font-size:12px;color:#8a4b00;max-width:760px">${t('transitionDisclaimer')}</p><p style="font-size:12px;color:#555">${t('bomProdNote')}</p>${safetyPrintHtml(lang)}${printJs}</body></html>`);
+    writeHtml(report.document, html`<!doctype html><html lang="${lang}"><head><title>${fileName(config, lang, 'report')}</title><style>body{font:14px Arial;color:#172033;padding:24px}h1{font-size:22px}img{max-width:100%;max-height:340px;background:#101318;border-radius:10px}table{border-collapse:collapse;margin-top:14px}td{border-bottom:1px solid #ddd;padding:7px 14px 7px 0}.safety-print h2{font-size:18px;margin:0 0 10px}.safety-print p,.safety-print ol{font-size:13px;line-height:1.45;max-width:760px}.safety-print p{margin:0 0 12px}.safety-print ol{padding-left:22px}.safety-print li{margin:0 0 8px;break-inside:avoid;page-break-inside:avoid}</style></head><body><h1>🔥 Stovewright</h1><p>${stoveName(config, lang, t('unitCm'))} · ${new Date().toLocaleString()}</p>${safetyShortPrintHtml(lang)}${img}${printVerdictBlock()}<table>${rows}</table><p style="font-size:11px;color:#555;font-style:italic;margin:6px 0 0">${t('calcNote')}</p><p style="font-size:12px;color:#8a4b00;max-width:760px">${t('transitionDisclaimer')}</p><p style="font-size:12px;color:#555">${t('bomProdNote')}</p>${safetyPrintHtml(lang)}${printJs}</body></html>`);
     report.document.close();
   } catch(e) { console.error('Print report failed:', e); alert(lang === 'en' ? 'Print failed' : 'Друк не вдався'); }
 }
@@ -1004,6 +1007,34 @@ function fmt(id, v) {
   if (/Color/i.test(id)) return `${v}`;
   return `${v} ${t('unitCm')}`;
 }
+// Значення біля повзунка: число в полі, одиниця поруч; для кольору - його код текстом.
+function showValue(id, v) {
+  const o = document.getElementById(`${id}-v`), text = fmt(id, v); if (!o) return;
+  if (o.tagName !== 'INPUT') { o.textContent = text; return; }
+  const [, num = v, unit = ''] = /^(-?[\d.]+)\s*(.*)$/.exec(text) || [];
+  o.value = num; o.nextElementSibling.textContent = unit;
+  document.getElementById(id).setAttribute('aria-valuetext', text);
+}
+// Число можна вписати: пальцем повзунок на 53 см точно не поставиш. Далі все робить сам повзунок (межі, крок, перерахунок).
+// Поле текстове, а не number: там «2,7» з комою залежно від браузера ставало б 27.
+function addNumberField(el) {
+  const box = document.createElement('label'), field = document.createElement('input'), unit = document.createElement('span');
+  box.className = 'num'; field.id = `${el.id}-v`; unit.id = `${el.id}-u`;
+  field.type = 'text'; field.inputMode = 'decimal'; field.autocomplete = 'off';
+  document.querySelector(`label[for="${el.id}"]`).id = `${el.id}-l`;
+  field.setAttribute('aria-labelledby', `${el.id}-l ${unit.id}`);
+  field.toggleAttribute('data-needs-3d', el.hasAttribute('data-needs-3d'));
+  box.append(field, unit); document.getElementById(field.id).replaceWith(box);
+  const enter = () => {
+    const v = parseFloat(field.value.replace(',', '.')), was = getByPath(config, controlMap[el.id]);
+    if (!Number.isFinite(v) || v === was) { showValue(el.id, was); return; }
+    el.value = v; el.dispatchEvent(new Event('input', { bubbles: true }));
+    if (v < +el.min || v > +el.max) toaster.show({ message: () => t('numRange').replace('${min}', el.min).replace('${max}', `${el.max} ${unit.textContent}`.trim()), autoMs: 5000 });
+  };
+  field.addEventListener('change', enter);
+  field.addEventListener('keydown', (e) => { if (e.key === 'Enter') enter(); });
+  field.addEventListener('focus', () => field.select());
+}
 // Аргумент параметризованого тексту береться з таблиці WARN_ARG (i18n.js), а
 // не з ланцюжка if-ів із «здогадкою» в кінці: саме та здогадка підставляла
 // тягу в будь-який новий код. Якщо мапи немає — показуємо готове українське
@@ -1037,6 +1068,8 @@ function applyI18n() {
   });
   document.getElementById('langToggle').textContent = lang === 'en' ? 'UA' : 'EN';
   document.getElementById('redesignInternals').title = t('redesignTip');
+  if (HAS_3D) renderer.domElement.setAttribute('aria-label', t('canvasLabel'));
+  document.getElementById('closeCompare').setAttribute('aria-label', t('noticeClose'));
   document.getElementById('exportGltf').title = lang === 'en' ? 'Export scene as glTF' : 'Експорт сцени в glTF';
   document.getElementById('exportStl').title = lang === 'en' ? 'Export scene as STL' : 'Експорт сцени в STL';
   const ol = document.getElementById('tourList');
@@ -1055,8 +1088,7 @@ function syncExplodeBtn() {
 function syncUI() {
   for (const [id, path] of Object.entries(controlMap)) {
     const el = document.getElementById(id); if (!el) continue;
-    const v = getByPath(config, path); el.value = v;
-    const o = document.getElementById(`${id}-v`); if (o) o.textContent = fmt(id, v);
+    const v = getByPath(config, path); el.value = v; showValue(id, v);
   }
   document.getElementById('operationMode').value = config.operation.mode;
   document.getElementById('viewMode').value = config.viewMode;
@@ -1089,22 +1121,21 @@ function syncUI() {
   syncGlass();
   renderModeHint();
 }
-// Дверцята без скла: air-wash не робиться, тож його притік і «як вторинне повітря» вимкнені, а підказка Φ-тюнера - без нього.
+// Дверцята без скла: air-wash не робиться, тож його притік і «як вторинне повітря» вимкнені.
 function syncGlass() {
   const glass = hasDoorGlass(config);
   document.getElementById('doorGlass').checked = glass;
   for (const id of ['airWashIntakePct', 'washAsSecondary']) document.getElementById(id).disabled = !glass;
   // Колір скла й вимір T скла без скла нічого не змінюють - теж вимкнені.
-  for (const id of ['glassColor', 'glassTempC']) document.getElementById(id).disabled = !glass;
-  const note = document.getElementById('intakeNote');
-  if (note) { note.dataset.i18n = glass ? 'intakeNote' : 'intakeNoteNoWash'; note.textContent = config.baffle.type === 'frame' ? t(note.dataset.i18n).replace(t('intakeStop'), t('intakeStopFrame')) : t(note.dataset.i18n); }
+  for (const id of ['glassColor', 'glassTempC', 'glassTempC-v', 'airWashIntakePct-v']) document.getElementById(id).disabled = !glass;
+  document.getElementById('airNoGlass').hidden = glass;
 }
-// Рядок режиму під перемикачем: усі три важелі Φ. Air-wash — головний (≈78 % відкритої
-// площі входів), тож без нього рядок вводив в оману; оновлюється й під час руху
-// слайдерів Φ-тюнера, а не лише в syncUI. Дверцята без скла: air-wash немає, його не показуємо.
+// Рядок під перемикачем режиму: де зараз стоять три повзунки повітря. Дверцята без скла повітря на скло не мають.
 function renderModeHint() {
-  const el = document.getElementById('modeHint'); if (!el) return;
-  el.textContent = `${config.operation.mode} · primary ${Math.round(config.primaryAir.openPct)}% · secondary ${Math.round(config.operation.secondaryAirPct)}%${hasDoorGlass(config) ? ` · air-wash ${Math.round(config.airWash.intakePct)}%` : ''}`;
+  const pct = (key, path) => `${t(key)} ${Math.round(getByPath(config, path))}%`;
+  document.getElementById('modeHint').textContent = [config.operation.mode, pct('airShortWood', 'primaryAir.openPct'), pct('airShortBaffle', 'operation.secondaryAirPct'),
+    ...(hasDoorGlass(config) ? [pct('airShortGlass', 'airWash.intakePct')] : [])].join(' · ');
+  document.getElementById('airReset').disabled = Object.entries(modeAir(config)).every(([path, v]) => getByPath(config, path) === v);
 }
 // Динамічний імпорт експортера може впасти (немає мережі, CDN, SRI не збігся): кажемо про це.
 function exportFailed(e) { console.error('export failed:', e); showNotice('exportLoadFailed', 'error'); }
@@ -1112,6 +1143,7 @@ function exportFailed(e) { console.error('export failed:', e); showNotice('expor
 function bindUI() {
   for (const [id, path] of Object.entries(controlMap)) {
     const el = document.getElementById(id); if (!el) continue;
+    if (el.type === 'range') addNumberField(el);
     el.addEventListener('input', () => {
       let v = el.type === 'color' ? el.value : parseFloat(el.value);
       if (el.type === 'range' && (id === 'steelRoughness' || id === 'steelMetalness')) v = parseFloat(el.value);
@@ -1122,7 +1154,7 @@ function bindUI() {
       if (id === 'doorWidthCm') config.door.preferredWidthCm = v;
       if (id === 'doorHeightCm') config.door.preferredHeightCm = v;
       normalizeConfig(config); saveConfig(config);
-      const o = document.getElementById(`${id}-v`); if (o) o.textContent = fmt(id, getByPath(config, path));
+      showValue(id, getByPath(config, path));
       if (id === 'primaryAirOpenPct' || id === 'operationSecondaryAirPct' || id === 'airWashIntakePct') renderModeHint();
       if (['showFirebrick', 'showBaffle'].includes(id)) { applyVisibility(); return; }
       if (id.startsWith('steel') || id.endsWith('Color') || id === 'brickColor' || id === 'glassColor' || id === 'floorColor' || id === 'steelRoughness' || id === 'steelMetalness') {
@@ -1184,7 +1216,9 @@ function bindUI() {
     document.getElementById(id).addEventListener('change', (e) => {
       const type = e.target.value;
       withUndo('undoRedesign', () => {
+        const baffleAir = 'operation.secondaryAirPct', byMode = getByPath(config, baffleAir) === modeAir(config)[baffleAir];
         config[part].type = type;
+        if (byMode) setByPath(config, baffleAir, modeAir(config)[baffleAir]); // при розпалі в рами це повітря інше
         designInternals(normalizeConfig(config));
         saveConfig(config); cache.clear(); syncUI(); rebuildStove(); renderPhysics(); applyViewMode();
       });
@@ -1232,6 +1266,10 @@ function bindUI() {
     config.room.inputMode = e.target.value === 'area' ? 'area' : 'volume';
     normalizeConfig(config); saveConfig(config); updateRoomRows(); renderRoomSummary();
   });
+  document.getElementById('useModel').addEventListener('click', (e) => withUndo('undoPreset', () => {
+    config = modelForRoom(config, e.target.dataset.model);
+    saveConfig(config); cache.clear(); syncUI(); rebuildStove(); renderPhysics(); applyViewMode(); selectOwnModel();
+  }));
   document.getElementById('fitRoom').addEventListener('click', () => withUndo('undoFitRoom', fitRoomToStove));
   document.getElementById('showFlow').addEventListener('change', (e) => {
     config.flow.visible = e.target.checked; saveConfig(config); applyVisibility();
@@ -1269,7 +1307,10 @@ function bindUI() {
     config.calibration.excludeStartUp = e.target.checked; saveConfig(config);
     calibrateModel();
   });
-  document.getElementById('phiAuto').addEventListener('click', autoPhi);
+  document.getElementById('airReset').addEventListener('click', () => {
+    applyModeAir(config);
+    saveConfig(config); syncUI(); rebuildStove(); renderPhysics(); applyViewMode();
+  });
   document.getElementById('toggleDoor').addEventListener('click', () => {
     config.door.isOpen = !config.door.isOpen; saveConfig(config);
     doorTarget = config.door.isOpen ? doorOpenAngle() : 0;
@@ -1336,7 +1377,8 @@ function bindUI() {
   // Меню «⋯» (телефон): закривається вибором, дотиком повз нього й Escape.
   document.getElementById('moreToggle').addEventListener('click', (e) => { e.stopPropagation(); setMoreMenu(!document.getElementById('moreMenu').classList.contains('open')); });
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#moreMenu, #moreToggle')) setMoreMenu(false); });
-  document.getElementById('moreMenu').addEventListener('click', () => setMoreMenu(false));
+  // Закриваємо до дії пункту: вікно, відкрите з меню, тоді поверне фокус на «⋯», а не на схований пункт.
+  document.getElementById('moreMenu').addEventListener('click', () => { setMoreMenu(false); document.getElementById('moreToggle').focus(); }, true);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && document.getElementById('moreMenu').classList.contains('open')) { setMoreMenu(false); document.getElementById('moreToggle').focus(); }
   });
@@ -1347,12 +1389,11 @@ function bindUI() {
     renderCompare();
   });
   document.getElementById('openCompare').addEventListener('click', () => {
-    renderCompare(); document.getElementById('compareModal').style.display = 'flex';
+    renderCompare(); document.getElementById('compareModal').showModal();
   });
-  document.getElementById('closeCompare').addEventListener('click', () => { document.getElementById('compareModal').style.display = 'none'; });
-  document.getElementById('compareModal').addEventListener('click', (e) => {
-    if (e.target.id === 'compareModal') e.target.style.display = 'none';
-  });
+  document.getElementById('closeCompare').addEventListener('click', () => document.getElementById('compareModal').close());
+  // Клац повз картку закриває вікно; Escape і повернення фокуса - справа самого <dialog>.
+  for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   document.getElementById('clearCompare').addEventListener('click', () => {
     localStorage.removeItem(COMPARE_KEY); renderCompare();
   });
@@ -1381,9 +1422,8 @@ function bindUI() {
   document.getElementById('exportBom').addEventListener('click', exportBomCsv);
   document.getElementById('exportDrawing').addEventListener('click', exportDrawingSvg);
   document.getElementById('exportDxf').addEventListener('click', exportDxf);
-  document.getElementById('showTour').addEventListener('click', () => { document.getElementById('tour').style.display = 'flex'; });
-  document.getElementById('closeTour').addEventListener('click', () => { document.getElementById('tour').style.display = 'none'; });
-  document.getElementById('tour').addEventListener('click', (e) => { if (e.target.id === 'tour') e.target.style.display = 'none'; });
+  document.getElementById('showTour').addEventListener('click', () => document.getElementById('tour').showModal());
+  document.getElementById('closeTour').addEventListener('click', () => document.getElementById('tour').close());
 }
 
 // ---------- цикл ----------

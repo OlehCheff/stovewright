@@ -1,9 +1,9 @@
 // Швидкі тести PhysicsModel v5 — запуск: node tests/physics.test.js
 import { readFileSync } from 'node:fs';
-import { PhysicsModel, optimizeConfig, compareOutlets, fitAirToPhi, pickBaffleCandidate, SCORE_INDIFFERENCE, MODEL_VERSION } from '../js/physics-model.js';
+import { PhysicsModel, optimizeConfig, compareOutlets, pickBaffleCandidate, SCORE_INDIFFERENCE, MODEL_VERSION } from '../js/physics-model.js';
 import { parseConfigText, parseShareValue, applyImported } from '../js/sanitize.js';
 import { bootState } from '../js/persist.js';
-import { shellLipCm, shellWeldA, CONFIG_SCHEMA, defaultConfig, STORAGE_KEY, SCHEMA_VERSION, OPERATION_MODES, normalizeConfig, applyModePreset, applyModelPreset, validateConfig, deepMerge, encodeConfig, decodeConfig, doorOpening, DOOR_OVERLAP_CM, airWashLayout, MODEL_PRESETS, rearOutletLayout, bottomIntakeGeometry, bottomIntakeCollisions, legFootprints, secondaryHolePattern, SECONDARY_AREA_PER_LITER_CM2, INTAKE_MIN_STOP_PCT, SECONDARY_DRILLS_CM, cleanoutPortLayout, primaryOvalLayout, primaryGateLiftCm, hasDoorGlass, doorGlassSize, AIR_WASH_SLOT_H_CM, baffleFrameLayout, BAFFLE_FRAME, flueAxisZ, intakeSlideLayout, tubeDoorLayout } from '../js/config.js';
+import { shellLipCm, shellWeldA, CONFIG_SCHEMA, defaultConfig, STORAGE_KEY, SCHEMA_VERSION, OPERATION_MODES, OPERATION_PRESETS, normalizeConfig, applyModePreset, applyModeAir, applyModelPreset, validateConfig, deepMerge, encodeConfig, decodeConfig, doorOpening, DOOR_OVERLAP_CM, airWashLayout, MODEL_PRESETS, rearOutletLayout, bottomIntakeGeometry, bottomIntakeCollisions, legFootprints, secondaryHolePattern, SECONDARY_AREA_PER_LITER_CM2, INTAKE_MIN_STOP_PCT, SECONDARY_DRILLS_CM, cleanoutPortLayout, primaryOvalLayout, primaryGateLiftCm, hasDoorGlass, doorGlassSize, AIR_WASH_SLOT_H_CM, baffleFrameLayout, BAFFLE_FRAME, flueAxisZ, intakeSlideLayout, tubeDoorLayout } from '../js/config.js';
 import { STR, WARN_TXT, WARN_ARG, VALIDATION_TXT, OUTLET_TXT, PROD_TXT } from '../js/i18n.js';
 import { calibrateFromLog, isCalibrationCurrent, evaluateCalibration, detectJournalDesync, refreshLogPredictions, mergeCalibration, emptyCalibration, configSnapshot } from '../js/calibration.js';
 import { buildBOM, bomToCsv, buildDrawingSVG, buildDXF, buildDXFExport, bomGeometry, buildWeldPlan, buildFitPlan } from '../js/bom.js';
@@ -43,8 +43,8 @@ const threeStub = () => (stubOnce ||= (async () => {
     .replace("import * as THREE from 'three';", 'const THREE = globalThis.__THREE_STUB__;')
     .replace("'./config.js'", `'${new URL('../js/config.js', import.meta.url).href}'`)
     .replace("'./stove-frame.js'", `'${new URL('../js/stove-frame.js', import.meta.url).href}'`);
-  const { buildStove } = await import(`data:text/javascript,${encodeURIComponent(stubbed)}`);
-  return { buildStove, Box, Arrow };
+  const { buildStove, AIR_COLORS } = await import(`data:text/javascript,${encodeURIComponent(stubbed)}`);
+  return { buildStove, AIR_COLORS, Box, Arrow };
 })());
 
 const base = normalizeConfig(clone(defaultConfig));
@@ -693,11 +693,11 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
   ok(validateConfig(stale).valid && stale.baffle.heightCm < 45, 'keepBaffle still repairs a baffle taller than the body', JSON.stringify({ baffle: stale.baffle.heightCm, errors: validateConfig(stale).errors.map((e) => e.code) }));
 }
 
-// 35. Підказки Φ-тюнера відповідають фізиці: Φ = 1/λ, високе Φ — багата
+// 35. Поради блоку «Повітря для горіння» відповідають фізиці: Φ = 1/λ, високе Φ — багата
 // суміш, тобто повітря МАЛО. Раніше тексти phiRich/phiLean були переставлені
 // в обох словниках і радили рівно протилежне.
 {
-  const dir = (s) => (/Збільш|Increase/.test(s) ? 'more' : /Зменш|Reduce/.test(s) ? 'less' : '?');
+  const dir = (s) => (/Додайте|Add/.test(s) ? 'more' : /Зменште|Reduce/.test(s) ? 'less' : '?');
   for (const l of ['uk', 'en']) {
     ok(STR[l].phiRich && STR[l].phiLean && STR[l].phiInBand, `phi hints exist in ${l}`);
     ok(dir(STR[l].phiRich) === 'more', `phiRich (Φ>0.5) tells the user to add air in ${l}`, STR[l].phiRich);
@@ -1085,7 +1085,7 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
   ok(std.area >= 6 && std.area <= 10, 'ws6 (= defaultConfig, колишній Standard) secondary holes land in the 6–10 cm² window (was 1.06)', JSON.stringify(std));
   ok(seen[0].area < seen[1].area && seen[1].area < seen[2].area && seen[2].area < seen[3].area, 'bigger firebox → bigger hole area', JSON.stringify(seen));
   // Частка площі отворів у всіх входах повітря: була 2.7 %, і саме тому
-  // повзун secondary у Φ-тюнері «рухав» λ сильніше за залізо.
+  // повзунок повітря бафля «рухав» λ сильніше за залізо.
   const c = designInternals(applyModelPreset(normalizeConfig(clone(defaultConfig)), 'ws6'));
   const r = PhysicsModel.evaluate(c);
   const share = secondaryHolePattern(c).areaCm2 / r.breakdown.effectiveIntakeAreaCm2 * 100;
@@ -1188,7 +1188,7 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
 // а кожен data-i18n у index.html має переклад.
 {
   for (const l of ['uk', 'en']) {
-    for (const k of ['bottomIntake', 'intakeAreaLbl', 'intakePathLbl', 'intakeNote']) {
+    for (const k of ['bottomIntake', 'intakeAreaLbl', 'intakePathLbl', 'airModeHint']) {
       ok(typeof STR[l][k] === 'string' && STR[l][k].length > 2, `new UI key ${k} exists in ${l}`);
     }
     ok(typeof WARN_TXT[l].SECONDARY_INTAKE_LOW === 'function' && !/undefined|NaN/.test(WARN_TXT[l].SECONDARY_INTAKE_LOW(12)), `SECONDARY_INTAKE_LOW renders in ${l}`);
@@ -1198,7 +1198,7 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
     }
   }
   const cyr = /[А-Яа-яІіЇїЄєҐґʼ]/;
-  ok(!cyr.test(`${STR.en.bottomIntake}${STR.en.intakeNote}${WARN_TXT.en.SECONDARY_INTAKE_LOW(5)}${VALIDATION_TXT.en.BOTTOM_INTAKE_NO_ROOM({ legs: 2, need: 4.5 })}`), 'EN texts have no Cyrillic');
+  ok(!cyr.test(`${STR.en.bottomIntake}${STR.en.airModeHint}${WARN_TXT.en.SECONDARY_INTAKE_LOW(5)}${VALIDATION_TXT.en.BOTTOM_INTAKE_NO_ROOM({ legs: 2, need: 4.5 })}`), 'EN texts have no Cyrillic');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const keys = [...html.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]);
   const missing = [...new Set(keys)].filter((k) => !STR.uk[k] || !STR.en[k]);
@@ -1616,39 +1616,13 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
   const starved = clone(c0); starved.primaryAir.openPct = 0; starved.operation.secondaryAirPct = 0; starved.airWash.intakePct = 0;
   ok(evalOf(starved).warnings.some((w) => w.code === 'MIX_RICH'), 'MIX_RICH stays reachable in medium when every inlet is closed');
 
-  // (е) Φ-тюнер: три важелі (primary, secondary, air-wash intake) дістають Φ
-  // у зону 0.4–0.5 у КОЖНОМУ режимі кожної моделі, у межах ходу слайдерів.
-  let bad = [], worstErr = 0;
-  const drift = [];
-  for (const n of presetNames) for (const m of ['start-up', 'low', 'medium', 'high', 'overnight']) {
-    const c = mkStove(n, m);
-    const fit = fitAirToPhi(c, 0.45);
-    const probe = clone(c); probe.primaryAir.openPct = fit.primaryPct; probe.operation.secondaryAirPct = fit.secondaryPct; probe.airWash.intakePct = fit.washIntakePct;
-    const phi = evalOf(probe).metrics.equivalenceRatio;
-    // Тюнер тримає швидкість горіння: потужність без впливу тяги (кВт / draftFactor — це
-    // і є швидкість горіння, яку задає повітря ложа) після підбору в 0.8…1.6× від початкової
-    // (без цього primary, тепер головний важіль потужності, давав ×0.35…×4.8). Фактична
-    // потужність у робочих режимах теж у цих межах; у повільних режимах малих печей
-    // додаткове повітря ще й оживляє тягу (більша витрата газу → менше охолодження), тож
-    // там фактичний приріст більший — це не збій тюнера, і тут його не міряємо.
-    const e0 = evalOf(c), e1 = evalOf(probe);
-    const kwFree0 = e0.metrics.heatOutputKw / e0.breakdown.draftFactor, kwFree1 = e1.metrics.heatOutputKw / e1.breakdown.draftFactor;
-    const kwQ = kwFree1 / kwFree0, kwActual = e1.metrics.heatOutputKw / e0.metrics.heatOutputKw;
-    if (kwQ < 0.8 || kwQ > 1.6 || (m !== 'overnight' && m !== 'low' && (kwActual < 0.8 || kwActual > 1.6))) drift.push(`${n}/${m}:${kwQ.toFixed(2)}/${kwActual.toFixed(2)}`);
-    worstErr = Math.max(worstErr, Math.abs(phi - 0.45));
-    const inReach = fit.secondaryPct >= INTAKE_MIN_STOP_PCT && fit.primaryPct >= 10 && fit.primaryPct <= 95 && fit.washIntakePct >= 0 && fit.washIntakePct <= 100;
-    if (phi < 0.4 || phi > 0.5 || Math.abs(phi - fit.phi) > 1e-9 || !inReach) bad.push(`${n}/${m}:${phi}`);
+  // (е) Порада під шкалою веде до того повзунка, який справді виправляє повітря: зі склом - «на скло», без скла - «під дрова» й «бафля».
+  {
+    const phiAt = (glass, p, s, w) => { const c = clone(c0); c.door.glass = glass; c.primaryAir.openPct = p; c.operation.secondaryAirPct = s; c.airWash.intakePct = w; return evalOf(c).metrics.equivalenceRatio2; };
+    ok(phiAt(true, 52, 55, 10) > 0.55 && phiAt(true, 95, 95, 10) > 0.55 && phiAt(true, 52, 55, 60) <= 0.5, 'мало повітря зі склом виправляє лише повзунок «на скло»', JSON.stringify([phiAt(true, 52, 55, 10), phiAt(true, 95, 95, 10), phiAt(true, 52, 55, 60)]));
+    const all = phiAt(false, 95, 95, 0), wood = phiAt(false, 40, 95, 0), baffle = phiAt(false, 95, 20, 0), both = phiAt(false, 40, 20, 0);
+    ok(all < 0.35 && wood - all >= 0.05 && baffle - all >= 0.05 && both >= 0.38 && both <= 0.5, 'забагато повітря без скла виправляють повзунки «під дрова» й «бафля»', JSON.stringify([all, wood, baffle, both]));
   }
-  ok(bad.length === 0, 'Φ auto-fit lands inside 0.4–0.5 for all 50 preset × mode cases, inside the slider ranges', JSON.stringify({ bad, worstErr: +worstErr.toFixed(3) }));
-  ok(drift.length === 0, 'Φ auto-fit holds the burn rate: the draft-free power after the fit stays within 0.8–1.6× of the one before it in all 50 cases (actual power too, outside the slow modes)', JSON.stringify(drift));
-  // Без air-wash (лише primary/secondary) до зони не дістати в start-up: саме тому
-  // тюнер має третій важіль.
-  let twoLeverBest = 1;
-  for (let p = 15; p <= 95; p += 5) for (let s = INTAKE_MIN_STOP_PCT; s <= 90; s += 10) {
-    const c = mkStove('ws6', 'start-up'); c.primaryAir.openPct = p; c.operation.secondaryAirPct = s;
-    twoLeverBest = Math.min(twoLeverBest, Math.abs(evalOf(c).metrics.equivalenceRatio - 0.45));
-  }
-  ok(twoLeverBest > 0.05, 'primary/secondary alone cannot reach Φ 0.45 in start-up (air-wash is the third lever)', JSON.stringify({ twoLeverBest: +twoLeverBest.toFixed(3) }));
 }
 
 // 68. Тяга (крок 2 із 4: λ → тяга → час горіння → перепін). Середня температура
@@ -2002,17 +1976,17 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
     JSON.stringify({ cases, bad: bad.slice(0, 5), draft: [round(minDraft, 1), round(maxDraft, 1)], maxKw: round(maxKw, 1), maxBurn: round(maxBurn, 1) }));
 }
 
-// 71. Φ-датчик: зелена цільова смуга стоїть там, де маркер показує Φ 0.4–0.5.
-// Маркер мапить Φ → (Φ−0.1)/0.9 треку (renderPhiGauge); раніше смуга була
-// left:40 % / right:40 % — тобто Φ 0.46–0.64, і маркер Φ = 0.61 («мало повітря»)
-// лежав усередині зеленого.
+// 71. Шкала повітря: «добре» стоїть там, де позначка показує λ 2…2.5 (Φ 0.5…0.4), і додане повітря веде позначку праворуч
+// (раніше шкала йшла за Φ, і позначка рухалась назустріч повзунку).
 {
   const css = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const band = css.match(/\.phi-band\{[^}]*left:([\d.]+)%;right:([\d.]+)%/);
-  const pos = (phi) => (phi - 0.1) / 0.9 * 100;
-  ok(/clamp\(\(phi - 0\.1\) \/ 0\.9, 0, 1\)/.test(app), 'renderPhiGauge maps phi to (phi - 0.1) / 0.9 of the track');
-  ok(band && Math.abs(+band[1] - pos(0.4)) < 0.05 && Math.abs(100 - +band[2] - pos(0.5)) < 0.05, 'the green .phi-band spans exactly phi 0.4–0.5 of the track', JSON.stringify({ band: band && [band[1], band[2]], want: [+pos(0.4).toFixed(2), +(100 - pos(0.5)).toFixed(2)] }));
+  const pos = (lambda) => (lambda - 1) / 2.5 * 100;
+  ok(/marker\.style\.left = `\$\{clamp\(\(m\.lambda - 1\) \/ 2\.5, 0, 1\) \* 100\}%`/.test(app), 'renderPhiGauge ставить позначку за λ');
+  ok(band && Math.abs(+band[1] - pos(1 / 0.5)) < 0.05 && Math.abs(100 - +band[2] - pos(1 / 0.4)) < 0.05, 'зелена смуга шкали = Φ 0.4–0.5', JSON.stringify(band && [band[1], band[2]]));
+  const at = (w) => { const c = designInternals(normalizeConfig(clone(defaultConfig))); c.airWash.intakePct = w; return pos(PhysicsModel.evaluate(c).metrics.lambda); };
+  ok(at(0) < 40 && at(60) > 40 && at(60) < 60 && at(100) > 60 && at(100) < 100, 'більше повітря - позначка правіше: мало, добре, забагато', JSON.stringify([at(0), at(60), at(100)]));
 }
 
 // 72. Потужність (швидкість горіння) = повітря, що доходить до ложа палива
@@ -2420,11 +2394,9 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
   }
   ok(nonFinite.length === 0, 'evaluate on a RAW (not normalised) config with NaN / "abc" / undefined / null / "" / −5 / 1e9 in any slider keeps every metric finite', JSON.stringify({ rawCells, nonFinite: nonFinite.slice(0, 5) }));
 
-  // (к) Підпис Φ у UI: статус порівнюється з тим самим округленням (2 знаки), що й напис
-  // (раніше Φ 0.504 показувало «Φ = 0.50» поруч із «Φ > 0.5»).
+  // (к) Стан під шкалою береться з того самого округленого Φ, що й MIX_RICH/MIX_LEAN.
   const appSrc = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  ok(/const phiShown = phi2/.test(appSrc) && /const phi2 = m\.equivalenceRatio2/.test(appSrc) && /phiGaugeState\(phiShown, mode\)/.test(appSrc) && !/phiShown > 0\.5/.test(appSrc) && !/\+phi\.toFixed\(2\)/.test(appSrc),
-    'the Φ gauge status uses the same 2-digit rounding as its label');
+  ok(/phiGaugeState\(m\.equivalenceRatio2, mode\)/.test(appSrc), 'стан шкали повітря рахується з округленого Φ моделі');
 }
 
 // 76. Рівень CREOSOTE_RISK: < 100 °C — danger, 100…150 °C — warn (код той самий і
@@ -2754,7 +2726,7 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
     // друк: статичний скрипт звіту (з знімком і без)
     /^const printJs = dataUrl \? raw\(`<script>document\.getElementById\('repImg'\)[^`]*`\) : raw\('<script>window\.print\(\)<\\\/script>'\);$/,
   ];
-  const jsFiles = ['app.js', 'autodesign.js', 'bom.js', 'bom-frame.js', 'frame-geometry.js', 'stove-frame.js', 'drawing.js', 'calibration.js', 'config.js', 'cutlayout.js', 'exporters.js', 'filenames.js', 'spec.js', 'journal.js', 'persist.js', 'physics-model.js', 'production.js', 'room.js', 'safety.js', 'temperatures.js', 'test-burn.js', 'sanitize.js', 'stove-builder.js', 'toast.js', 'i18n.js', 'thresholds.js'];
+  const jsFiles = ['app.js', 'autodesign.js', 'bom.js', 'bom-frame.js', 'frame-geometry.js', 'stove-frame.js', 'drawing.js', 'calibration.js', 'config.js', 'cutlayout.js', 'exporters.js', 'filenames.js', 'link.js', 'spec.js', 'journal.js', 'persist.js', 'physics-model.js', 'production.js', 'room.js', 'safety.js', 'temperatures.js', 'test-burn.js', 'sanitize.js', 'stove-builder.js', 'toast.js', 'i18n.js', 'thresholds.js'];
   for (const f of jsFiles) {
     const bad = findUnsafeSinks(readJs(f), { allowRaw: f === 'app.js' ? RAW_ALLOW : [] });
     ok(bad.length === 0, `js/${f}: no unescaped HTML sinks`, bad.join('; '));
@@ -2894,9 +2866,7 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
     SECONDARY_SLIDE_LOW: S(INTAKE_MIN_STOP_PCT), SECONDARY_INTAKE_LOW: S(INTAKE_MIN_STOP_PCT), CREOSOTE_RISK: S(TH.CREOSOTE_WARN_C), CONNECTOR_LONG: S(TH.CONNECTOR_MAX_CM),
   };
   const expectedStr = {
-    phiInBand: S(TH.PHI_BAND_MIN, TH.PHI_BAND_MAX), phiRich: S(TH.PHI_RICH_WARN), phiLean: S(TH.PHI_LEAN_INFO),
-    phiRichSoft: S(TH.PHI_BAND_MIN, TH.PHI_BAND_MAX, TH.PHI_RICH_WARN), phiModeRich: S(TH.PHI_RICH_WARN),
-    phiLeanSoft: S(TH.PHI_BAND_MIN, TH.PHI_BAND_MAX, TH.PHI_LEAN_INFO), phiModeOpen: S(TH.PHI_LEAN_INFO), phiAuto: S(TH.PHI_TARGET),
+    phiInBand: S(), phiRich: S(), phiLean: S(), phiRichSoft: S(), phiModeRich: S(), phiLeanSoft: S(), phiModeOpen: S(),
     bomCut: S(TH.BLANK_ALLOWANCE_PCT), roomOversized: S(),
   };
   const numsOf = (str) => (String(str).replace(/Φ=\S+/g, '').match(/\d+(?:\.\d+)?/g) || []);
@@ -2908,7 +2878,6 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
     for (const [k, exp] of Object.entries(expectedStr)) texts.push([k, STR[l][k], exp]);
     texts.push(['TB_HOURS_SHORT', TB_TXT[l].TB_HOURS_SHORT({ hours: 123457, min: TH.TB_BURN_HOURS_MIN }), S(TH.TB_BURN_HOURS_MIN)]);
     for (const [k, txt, exp] of texts) { checked++; for (const nn of numsOf(txt)) if (nn !== '123457' && !exp.has(nn)) stray.push(`${l}.${k}:${nn}`); }
-    ok(STR[l].intakeNote.includes(`${INTAKE_MIN_STOP_PCT} %`), `intakeNote (${l}): поріг повзуна збігається з INTAKE_MIN_STOP_PCT`);
   }
   ok(stray.length === 0 && checked > 20, 'числа в текстах порогів = очікувані константи КОЖНОГО коду (62 vs 58, 40 vs 58 тощо)', JSON.stringify(stray));
   // TB_TXT: числа лише з values - жодних захардкоджених у шаблонах (крім фізичної межі 100 %)
@@ -2919,7 +2888,7 @@ for (const name of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low
   }
   ok(tbStray.length === 0, 'TB_TXT: усі числа йдуть із values (поріг «100 %» = фізична межа ККД)', JSON.stringify(tbStray));
   ok(WARN_TXT.uk.INEFFICIENT_MODE.includes(`< ${TH.EFFICIENCY_LOW_PCT}%`) && WARN_TXT.en.INEFFICIENT_MODE.includes(`< ${TH.EFFICIENCY_LOW_PCT}%`), 'INEFFICIENT_MODE: текст містить поріг із константи');
-  ok(WARN_TXT.uk.CREOSOTE_RISK(120).includes(`< ${TH.CREOSOTE_WARN_C}°C`) && WARN_TXT.uk.CONNECTOR_LONG(50).includes(`~${TH.CONNECTOR_MAX_CM} см`) && WARN_TXT.uk.SECONDARY_INTAKE_LOW(10).includes(`< ${INTAKE_MIN_STOP_PCT} %`), 'CREOSOTE/CONNECTOR/INTAKE: тексти беруть пороги з констант');
+  ok(WARN_TXT.uk.CREOSOTE_RISK(120).includes(`< ${TH.CREOSOTE_WARN_C}°C`) && WARN_TXT.uk.CONNECTOR_LONG(50).includes(`~${TH.CONNECTOR_MAX_CM} см`) && WARN_TXT.uk.SECONDARY_INTAKE_LOW(10).includes(`(менше ${INTAKE_MIN_STOP_PCT} %)`), 'CREOSOTE/CONNECTOR/INTAKE: тексти беруть пороги з констант');
   // Статичні повідомлення моделі збігаються з текстами uk (однакові числа).
   const diffMsg = [];
   for (const { e } of cells) for (const w of e.warnings) if (typeof WARN_TXT.uk[w.code] === 'string' && w.message !== WARN_TXT.uk[w.code]) diffMsg.push(w.code);
@@ -3066,8 +3035,9 @@ const MODES_ALL = ['start-up', 'low', 'medium', 'high', 'overnight'];
     ok(/doubtful = e\.suspect === true \|\| \+e\.measuredEffPct >= 100/.test(appSrc2), 'журнал: старі записи з ККД 100 % і підтверджені підозрілі позначаються ⚠ (дані не змінюються)');
   }
 
-  // (5) Φ-датчик: формулювання «з боку Φ», а не загальне «проблем немає».
-  ok(!/проблем немає/.test(STR.uk.phiRichSoft + STR.uk.phiLeanSoft + STR.uk.phiModeRich + STR.uk.phiModeOpen) && /Φ/.test(STR.uk.phiRichSoft) && !/no problem/.test(STR.en.phiRichSoft + STR.en.phiLeanSoft), 'Φ-датчик не стверджує «проблем немає» загалом');
+  // (5) Стан шкали повітря не каже загального «проблем немає» і не згадує Φ та λ.
+  ok(!/проблем немає/.test(STR.uk.phiRichSoft + STR.uk.phiLeanSoft + STR.uk.phiModeRich + STR.uk.phiModeOpen) && !/no problem/.test(STR.en.phiRichSoft + STR.en.phiLeanSoft)
+    && ['uk', 'en'].every((l) => Object.entries(STR[l]).filter(([k]) => /^(phi|air[A-Z])/.test(k)).every(([, v]) => !/[Φλ]|primary|secondary|air-wash/i.test(v)) && !/[Φλ]/.test(WARN_TXT[l].MIX_RICH + WARN_TXT[l].MIX_LEAN)), 'Блок повітря: прості слова, без Φ, λ і «проблем немає»');
 
   // (18) Подвійне округлення Φ: датчик бере те саме округлене значення, що й MIX_*.
   {
@@ -3131,7 +3101,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
 // розмірні підписи 3D-сцени. Фіксуємо реальну поведінку: обробник качає непорожній SVG з розмірами печі.
 {
   const appSrc3 = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  ok(/getElementById\('exportDrawing'\)\.addEventListener\('click', exportDrawingSvg\)/.test(appSrc3) && /function exportDrawingSvg\(\) \{\s*const svg = buildDrawingSVG\(config, lang\);\s*downloadBlob\(/.test(appSrc3), 'exportDrawing: кнопка завантажує SVG-файл (не оверлей)');
+  ok(/getElementById\('exportDrawing'\)\.addEventListener\('click', exportDrawingSvg\)/.test(appSrc3) && /function exportDrawingSvg\(\) \{\s*const svg = buildDrawingSVG\(config, lang, undefined, stoveName\(config, lang, t\('unitCm'\)\)\);\s*downloadBlob\(/.test(appSrc3), 'exportDrawing: кнопка завантажує SVG-файл (не оверлей)');
   const svgText = buildDrawingSVG(base, 'uk');
   ok(/^<svg/.test(svgText.trim()) && svgText.includes(String(base.dimensions.widthCm * 10)) && svgText.length > 2000, 'buildDrawingSVG: непорожній SVG із шириною печі в мм');
 }
@@ -4323,7 +4293,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
         ok(!/труби під днищем|плиту засувки/i.test(buildDrawingSVG(noT, 'uk')) && !/tubes under the bottom|slider plate/i.test(buildDrawingSVG(noT, 'en')) && !/насуваючи/.test(buildDrawingSVG(noG, 'uk')) && !/air-wash axle/.test(buildDrawingSVG(noG, 'en')) && /насуваючи/.test(buildDrawingSVG(proto, 'uk').replace(/<[^>]*>/g, ' ')),
           'Порядок складання на кресленні: без скла немає осі air-wash, без нижнього входу - труб і засувки');
         ok(fw.length === 1 && fw[0].code === 'SECONDARY_SLIDE_LOW' && fw[0].message === WARN_TXT.uk.SECONDARY_SLIDE_LOW(10) && !/упор|stop/.test(fw[0].message + WARN_TXT.en.SECONDARY_SLIDE_LOW(10)) && wc(lowOld).map((w) => w.code).join() === 'SECONDARY_INTAKE_LOW'
-          && ['uk', 'en'].every((l) => STR[l].intakeNote.endsWith(STR[l].intakeStop) && STR[l].intakeNoteNoWash.endsWith(STR[l].intakeStop) && !/упор|mechanical stop/.test(STR[l].intakeStopFrame)), 'Засувка повітря бафля: менше 20 % - зауваження без поради про упор; стара конструкція - як була', JSON.stringify([fw, wc(lowOld)]));
+         , 'Засувка повітря бафля: менше 20 % - зауваження без поради про упор; стара конструкція - як була', JSON.stringify([fw, wc(lowOld)]));
         const rows2 = design('ws6', both), n2 = partsOf(rows2).find((p) => /передня труба з отворами/.test(p.name)).note, L2 = baffleFrameLayout(rows2);
         ok(L2.holes.rows === 2 && n2.includes(`(${L2.holes.perRow} і ${L2.holes.count - L2.holes.perRow} шт, між рядами ${mm(L2.holes.rowS[0] - L2.holes.rowS[1])} мм`), 'Два ряди отворів: специфікація каже, скільки отворів у кожному й відстань між рядами', n2);
         // Боковинки козирка: з дверцятами з труби шов лише внизу, не ближче 5 мм до отвору осі. Упор під скло лишає місце на стрічку.
@@ -4644,9 +4614,6 @@ function names0() { return Object.keys(MODEL_PRESETS); }
         ok(badN.length === 0, `Дверцята без скла: у BOM (uk, en), DXF, швах і посадках немає скла й жодного air-wash; є «Дверцята — суцільна панель» розміру скла зі сталі листа печі, вона в розкладці - ${nBase}`, JSON.stringify(badN.slice(0, 4)));
         ok(badN3.length === 0, `Дверцята без скла, 3D: немає жодного вузла airWash* й скла, є суцільна панель, прибрано дві стрілки потоку air-wash - ${nBase}`, JSON.stringify(badN3.slice(0, 4)));
         ok(badNP.length === 0, `Дверцята без скла, фізика: площа, швидкість, підігрів і покриття air-wash = 0, немає AIRWASH_* і DIRTY_GLASS, слайдери air-wash нічого не міняють - ${nBase}`, JSON.stringify(badNP.slice(0, 4)));
-        const tune = noGlass(cases.default); tune.airWash.intakePct = 33;
-        const fit = fitAirToPhi(tune), fitG = fitAirToPhi(cases.default);
-        ok(fit.washIntakePct === 33 && fit.primaryPct >= 15 && fitG.washIntakePct % 10 === 0, 'Дверцята без скла: тюнер Φ не крутить air-wash (значення лишається), підбирає primary й secondary', JSON.stringify([fit, fitG.washIntakePct]));
         const wide = noGlass(cases.default); wide.airWash.channelWidthCm = 40;
         const wideG = clone(wide); wideG.door.glass = true;
         ok(!codesOf(wide).includes('AIRWASH_CHANNEL_WIDE') && codesOf(wideG).includes('AIRWASH_CHANNEL_WIDE') && airWashLayout(wide, steel3d(wide)) === null && airWashLayout(wideG, steel3d(wideG)) !== null,
@@ -4692,22 +4659,22 @@ function names0() { return Object.keys(MODEL_PRESETS); }
 
         // (6) UI: прапорець у секції дверцят з обробником, тексти uk і en, без скла вимкнені повзунок air-wash і «як вторинне повітря».
         const rd = (f) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), html = rd('../index.html'), app = rd('../js/app.js');
-        const keys = ['doorGlass', 'doorGlassHint', 'intakeNoteNoWash', 'phiRichNoWash', 'phiLeanNoWash'];
+        const keys = ['doorGlass', 'doorGlassHint', 'airNoGlass', 'phiRichNoWash', 'phiLeanNoWash'];
         ok(/id="doorHingeSide"[\s\S]{0,200}<input type="checkbox" id="doorGlass"><label for="doorGlass" data-i18n="doorGlass">Скло у дверцятах<\/label><\/div>\s*<div class="hint" data-i18n="doorGlassHint">/.test(html)
           && /getElementById\('doorGlass'\)\.addEventListener\('change'[\s\S]{0,200}config\.door\.glass = e\.target\.checked; saveConfig\(config\);[\s\S]{0,120}rebuildStove\(\); renderPhysics\(\)/.test(app)
           && /for \(const id of \['airWashIntakePct', 'washAsSecondary'\]\) document\.getElementById\(id\)\.disabled = !glass;/.test(app) && /syncGlass\(\);\s*renderModeHint\(\);/.test(app)
-          && /hasDoorGlass\(config\) \? ` · air-wash /.test(app),
+          && /hasDoorGlass\(config\) \? \[pct\('airShortGlass'/.test(app) && /getElementById\('airNoGlass'\)\.hidden = glass/.test(app),
           'UI: прапорець «Скло у дверцятах» у секції дверцят з обробником; без скла повзунок air-wash вимкнений, а рядок режиму його не показує');
-        ok(['uk', 'en'].every((l) => keys.every((k) => typeof STR[l][k] === 'string' && STR[l][k].length > 5) && !/air-wash/i.test(STR[l].phiRichNoWash + STR[l].phiLeanNoWash))
+        ok(['uk', 'en'].every((l) => keys.every((k) => typeof STR[l][k] === 'string' && STR[l][k].length > 5) && !/на скло|to the glass/i.test(STR[l].phiRichNoWash + STR[l].phiLeanNoWash))
           && PROD_TXT && keys.every((k) => STR.uk[k] !== STR.en[k]),
-          'i18n: нові ключі є в обох словниках, поради Φ без скла не пропонують крутити air-wash', JSON.stringify(keys));
+          'i18n: нові ключі є в обох словниках, поради без скла не пропонують повітря на скло', JSON.stringify(keys));
 
         // (7) Без скла не лишається вимір і колір скла: слайдери вимкнені, T скла немає в підсумку й немає TB_TEMP_ORDER.
         const hot = { ...defaultConfig.testBurn, glassTempC: 600, stoveTopTempC: 300 };
         const tbCodes = (opts) => checkTestBurnPlausibility(computeTestBurnCore(PhysicsModel.evaluate(cases.default), hot), opts).map((i) => i.code);
         ok(tbCodes().includes('TB_TEMP_ORDER') && tbCodes({ hasGlass: true }).includes('TB_TEMP_ORDER') && !tbCodes({ hasGlass: false }).includes('TB_TEMP_ORDER')
           && /checkTestBurnPlausibility\(r, \{ hasGlass: hasDoorGlass\(config\) \}\)/.test(app)
-          && /for \(const id of \['glassColor', 'glassTempC'\]\) document\.getElementById\(id\)\.disabled = !glass;/.test(app)
+          && /for \(const id of \['glassColor', 'glassTempC', 'glassTempC-v', 'airWashIntakePct-v'\]\) document\.getElementById\(id\)\.disabled = !glass;/.test(app)
           && /const userTemps = USER_TEMPS\.filter\(\(row\) => row\.key !== 'glass' \|\| hasDoorGlass\(config\)\);/.test(app),
           'Дверцята без скла: колір і вимір T скла вимкнені, T скла немає в підсумку Test Burn і немає TB_TEMP_ORDER', JSON.stringify([tbCodes(), tbCodes({ hasGlass: false })]));
 
@@ -5410,7 +5377,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     const grid = (htmlL.match(/<div class="flow-grid temps">([\s\S]*?)\n    <\/div>/) || [])[1] || '';
     const keyOf = (id) => (htmlL.match(new RegExp(`<div><span data-i18n="(\\w+)">[^<]*</span><b id="${id}">`)) || [])[1];
     ok(numeric.length === 6 && numeric.every((r) => keyOf(r.cell) === r.label && grid.includes(`id="${r.cell}"`)), 'index.html: кожне значення модельної температури стоїть у сітці температур разом із підписом, вказаним у реєстрі', JSON.stringify(numeric.map((r) => [r.cell, keyOf(r.cell)])));
-    const sliderOk = (r) => new RegExp(`<label><span data-i18n="${r.label}">[^<]*</span> <output id="${r.input}-v"></output></label><input type="range" id="${r.input}"`).test(htmlL) && new RegExp(`${r.input}: 'testBurn\\.${r.field}'`).test(appL);
+    const sliderOk = (r) => new RegExp(`<label for="${r.input}" data-i18n="${r.label}">[^<]*</label><output id="${r.input}-v"></output><input type="range" id="${r.input}"`).test(htmlL) && new RegExp(`${r.input}: 'testBurn\\.${r.field}'`).test(appL);
     ok(USER_TEMPS.length === 3 && USER_TEMPS.every((r) => sliderOk(r) && /TempC$/.test(r.field) && typeof base.testBurn[r.field] === 'number' && STR.uk[r.short] && STR.en[r.short] && !cyrL.test(STR.en[r.short])), 'виміри Test Burn: слайдер, підпис і поле testBurn.* з реєстру збігаються з index.html та controlMap (uk, en)');
     ok(/const readings = userTemps\.map\(\(row\) => `\$\{t\(row\.short\)\} \$\{test\[row\.field\]\}°C`\)\.join\(' · '\);/.test(appL) && /: 'tbYourReadings'\)/.test(appL) && !/\$\{test\.flueTempC\}°C \//.test(appL)
       && /Ваші виміри \(не в моделі\)/.test(STR.uk.tbYourReadings) && /Your readings \(not in the model\)/.test(STR.en.tbYourReadings), 'підсумок Test Burn називає кожну температуру («Ваші виміри (не в моделі): димохід … · верх … · скло …») замість голих чисел');
@@ -6009,6 +5976,115 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   ok(Math.abs(size('tertiaryTube', 0) - Math.max(tube.wCm, tube.hCm)) < 0.06 && Math.abs(size('catalystDisc', 0) - comb.wCm) < 0.06 && Math.abs(size('catalystDisc', 1) - comb.tCm) < 0.06, 'Третинна труба й стільник: у BOM і в 3D однакові розміри', JSON.stringify([size('tertiaryTube', 0), tube.wCm, tube.hCm, comb.wCm, comb.tCm]));
 }
 
+// Коротке посилання (js/link.js).
+{
+  const { encodeLink, decodeLink, LINK_FIELDS } = await import('../js/link.js'), store = { getItem: () => null, setItem() {}, removeItem() {} }, { createHash } = await import('node:crypto');
+  const leaves = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (['calibration', 'schemaVersion'].includes(p + k) ? [] : v && typeof v === 'object' ? leaves(v, `${p}${k}.`) : [`${p}${k}`]));
+  const paths = LINK_FIELDS.map((x) => x[0]), missing = leaves(CONFIG_SCHEMA).filter((p) => !paths.includes(p));
+  ok(missing.length === 0 && new Set(paths).size === paths.length, 'Посилання: кожне поле печі є в LINK_FIELDS', missing.join(' '));
+  const sum = createHash('sha256').update(JSON.stringify(LINK_FIELDS.slice(0, 99))).digest('hex').slice(0, 16);
+  ok(sum === '8a0fcc6275f71548', 'Посилання: перші 99 рядків LINK_FIELDS незмінні (інакше надіслані посилання відкриють іншу піч)', sum);
+  // Та сама піч через коротке посилання, що й через старе довге: усі моделі, режими й випадкові зміни.
+  const mk = (id, mode) => { const c = applyModelPreset(clone(defaultConfig), id); applyModePreset(c, mode); return designInternals(c); };
+  const list = Object.keys(MODEL_PRESETS).flatMap((id) => ['medium', 'start-up', 'overnight'].map((m) => mk(id, m)));
+  const odd = clone(list[0]); Object.assign(odd.door, { glass: false, hingeSide: 'right', type: 'tube', isOpen: true }); odd.colors.steel = '#a1b2c3'; odd.chimney.outlet = 'rear'; odd.combustion.tertiary.enabled = true; odd.visibility.grid = false; odd.room.purpose = 'sauna'; odd.dimensions.heightCm = 66.25; odd.viewMode = 'drawing-top';
+  list.push(designInternals(normalizeConfig(odd), { keepBaffle: true }));
+  const open = (hash) => { const b = bootState({ hash, storage: store }); return JSON.stringify([b.config, b.notices, b.previous !== null, b.clearHash]); };
+  let longest = 0; const bad = list.filter((c) => { const s = encodeLink(c); longest = Math.max(longest, s.length); return !/^[\w.~-]+$/.test(s) || open(`#s=${s}`) !== open(`#config=${encodeConfig(c)}`); }).length;
+  ok(bad === 0 && longest < 420, 'Посилання: коротке відкриває ту саму піч, що й довге, і вкладається в 420 знаків', `різних ${bad}, найдовше ${longest}, WS-6 ${encodeLink(mk('ws6', 'medium')).length}, довге ${encodeConfig(list[0]).length}`);
+  ok(encodeLink({ ...list[0], calibration: { enabled: true, globalScale: 3 } }) === encodeLink(list[0]), 'Посилання: калібрування автора не передається');
+  // Зіпсоване чи чуже: типова піч і повідомлення, не збій; значення поза межами затискаються.
+  const broken = ['', '2~0060', '1~zz5', '1~00', '1~00abc', '1~00%E0%A4', 'x'.repeat(9000)].map((s) => bootState({ hash: `#s=${s}`, storage: store }));
+  ok(broken.every((b) => b.previous === null && b.clearHash && b.notices.length === 1 && /^(shareErr_|importErr_)/.test(b.notices[0]) && b.config.dimensions.widthCm === 70), 'Посилання: зіпсований короткий запис дає повідомлення й типову піч', broken.map((b) => b.notices).join(' '));
+  const wild = bootState({ hash: '#s=1~0099999~2o<img onerror=1>', storage: store }).config;
+  ok(wild.dimensions.widthCm <= 140 && !JSON.stringify(wild).includes('<img') && decodeLink('1').dimensions.widthCm === 70, 'Посилання: значення поза межами й сторонній текст не проходять');
+}
+
+// Блок «Повітря для горіння»: режим ставить три повзунки, кнопка повертає їх; при розпалі повітря бафля в рамі прикрите (схема 2026-12-25, п. 7).
+{
+  const air = (c) => [c.primaryAir.openPct, c.operation.secondaryAirPct, c.airWash.intakePct];
+  const mk = (type, mode) => { const c = normalizeConfig(clone(defaultConfig)); c.baffle.type = type; return applyModePreset(c, mode); };
+  const bad = [];
+  for (const type of ['plate', 'frame']) for (const mode of OPERATION_MODES) {
+    const p = OPERATION_PRESETS[mode], want = [p.primaryAirOpenPct, type === 'frame' && mode === 'start-up' ? INTAKE_MIN_STOP_PCT : p.secondaryAirPct, p.airWashIntakePct], c = mk(type, mode), gap = c.airWash.gapCm;
+    if (air(c).join() !== want.join()) bad.push(`${type}/${mode}:${air(c)}`);
+    // Кнопка вертає лише повзунки: корпус, бафль, щілина й режим лишаються.
+    const x = clone(c); x.primaryAir.openPct = 11; x.operation.secondaryAirPct = 77; x.airWash.intakePct = 5; x.airWash.gapCm = 1.7; const before = clone(x); applyModeAir(x);
+    if (air(x).join() !== want.join() || x.airWash.gapCm !== 1.7 || JSON.stringify({ ...x, primaryAir: 0, operation: 0, airWash: 0 }) !== JSON.stringify({ ...before, primaryAir: 0, operation: 0, airWash: 0 }) || x.operation.mode !== mode || !(gap > 0)) bad.push(`${type}/${mode}:reset`);
+  }
+  ok(bad.length === 0, 'Повітря за режимом: три повзунки, у рами при розпалі повітря бафля 20 %; «Повернути як у режимі» міняє лише їх', JSON.stringify(bad));
+  const warm = PhysicsModel.evaluate(designInternals(applyModePreset(applyModelPreset(normalizeConfig(clone(defaultConfig)), 'ws3p'), 'start-up')));
+  ok(warm.metrics.secondaryAirPct === INTAKE_MIN_STOP_PCT && warm.warnings.length === 0, 'WS-3 прототип, розпал: прикрите повітря бафля не дає попереджень', JSON.stringify(warm.warnings.map((w) => w.code)));
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(/getElementById\('airReset'\)\.addEventListener\('click', \(\) => \{\s*applyModeAir\(config\);/.test(app) && /getElementById\('airReset'\)\.disabled = /.test(app) && /id="airReset"/.test(page) && !/phiAuto|fitAirToPhi|intakeNote/.test(app + page), 'UI: кнопка «Повернути як у режимі» замість «Авто», неактивна, коли повертати нічого');
+}
+
+// Перший екран (фаза 5): кімната -> порада моделі.
+{
+  const { adviseModel, modelForRoom } = await import('../js/room.js'), before = JSON.stringify(MODEL_PRESETS), ids = Object.keys(MODEL_PRESETS).filter((id) => id !== 'ws3p');
+  const start = designInternals(normalizeConfig(clone(defaultConfig))), room = (over, c = start) => ({ ...c, room: { ...c.room, ...over } });
+  const wrong = []; let some = 0, none = 0;
+  for (const purpose of Object.keys(PURPOSES)) for (const areaM2 of [2, 8, 15, 22, 30, 45, 70, 110, 180, 300]) {
+    const c = room({ purpose, inputMode: 'area', areaM2, ceilingM: 2.7 }), keep = JSON.stringify(c), a = adviseModel(c);
+    // Незалежно: ставимо кожну модель і беремо першу, якої досить.
+    const first = ids.find((id) => evaluateRoom(modelForRoom(c, id)).enough) || null;
+    if ((a ? a.id : null) !== first || JSON.stringify(c) !== keep) wrong.push(`${purpose} ${areaM2}: ${a && a.id} ${first}`);
+    if (a) { some++; if (evaluateRoom(modelForRoom(c, a.id)).actualKw !== a.room.actualKw) wrong.push(`${purpose} ${areaM2}: кВт`); } else none++;
+  }
+  ok(wrong.length === 0 && some > 15 && none > 2 && JSON.stringify(MODEL_PRESETS) === before, 'Порада: найменша готова модель, якої досить, і після кнопки саме ця потужність', `${some} порад, ${none} без моделі; ${wrong.join('; ')}`);
+  const c30 = room({ purpose: 'room', inputMode: 'area', areaM2: 30, ceilingM: 2.7 }), wet = clone(c30); wet.testBurn.woodMoisturePct = 35; wet.chimney.totalHeightM = 3;
+  ok(adviseModel(c30).room.actualKw !== adviseModel(wet).room.actualKw && adviseModel(c30).id === 'ws7' && evaluateRoom(start).status === 'ok', 'Порада: 30 м² - WS-7, дрова й димохід враховано; нова піч підходить до типової кімнати', `${adviseModel(c30).room.actualKw} ${adviseModel(wet).room.actualKw}`);
+  // Перший екран: картка кімнати вгорі, далі результат; відкриті лише розрахунок і перевірка.
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), at = (s) => page.indexOf(s), open = [...page.matchAll(/<details[^>]*\bopen\b[^>]*><summary data-i18n="(\w+)"/g)].map((m) => m[1]).join();
+  ok(at('id="roomCard"') > 0 && at('id="roomCard"') < at('id="physics"') && at('id="safetyShort"') < at('data-i18n="secProduct"') && open === 'secPhys,secValidation', 'Перший екран: кімната, результат і безпека вгорі, експертні розділи згорнуті', open);
+}
+
+// Доступність (фаза 5, шматок 3): підписи, числа, вікна, контраст, легенда 3D, модель на аркуші креслення.
+{
+  const { getByPath, setByPath } = await import('../js/config.js');
+  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), app = read('../js/app.js'), css = read('../css/styles.css'), page = read('../index.html');
+  const part = (from, to) => { const i = app.indexOf(from), j = app.indexOf(to, i); if (i < 0 || j < 0) throw new Error(`немає коду: ${from}`); return app.slice(i, j); };
+  const run = (env, code) => new Function(...Object.keys(env), code)(...Object.values(env));
+  const controls = [...page.matchAll(/<(?:input|select)\b([^>]*)>/g)].map((m) => m[1]).filter((s) => !/type="file"/.test(s)).map((s) => s.match(/ id="(\w+)"/)[1]), labels = [...page.matchAll(/<label\b([^>]*)>/g)].map((m) => (m[1].match(/ for="(\w+)"/) || [])[1]);
+  ok(controls.length > 60 && [...controls].sort().join() === [...labels].sort().join(), 'Кожен повзунок, список, колір і галочка має рівно один свій підпис', controls.filter((id) => !labels.includes(id)).join());
+
+  // Число біля повзунка: справжній код поля на підміненій сторінці; повзунок, як у браузері, сам тримає межі й крок.
+  const nodes = {}, toasts = [], cfg = clone(defaultConfig), map = { widthCm: 'dimensions.widthCm', ceilingM: 'room.ceilingM', chimneyBends: 'chimney.bends' };
+  const el = (tag) => ({ tagName: tag, on: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, hasAttribute: () => false, toggleAttribute() {}, addEventListener(e, f) { this.on[e] = f; }, append(...k) { this.kids = k; k.forEach((x, i) => { x.nextElementSibling = k[i + 1]; }); }, replaceWith(b) { nodes[this.id] = b.kids[0]; } });
+  const doc = { createElement: (tag) => el(tag.toUpperCase()), getElementById: (id) => nodes[id], querySelector: () => el('LABEL') };
+  const { showValue, addNumberField } = run({ document: doc, config: cfg, controlMap: map, getByPath, t: (k) => STR.uk[k], toaster: { show: (o) => toasts.push(o.message()) }, Event: class { constructor(type) { this.type = type; } } }, `${part('function fmt(id, v) {', '// Аргумент параметризованого')}\nreturn { showValue, addNumberField };`);
+  for (const id of Object.keys(map)) {
+    const [, min, max, step] = page.match(new RegExp(`id="${id}" min="([\\d.]+)" max="([\\d.]+)" step="([\\d.]+)"`)).map(Number), s = el('INPUT'); let v = getByPath(cfg, map[id]);
+    Object.assign(s, { id, min, max, step, dispatchEvent() { setByPath(cfg, map[id], +s.value); showValue(id, +s.value); } });
+    Object.defineProperty(s, 'value', { get: () => String(v), set: (x) => { v = +(Math.round((Math.min(max, Math.max(min, +x)) - min) / step) * step + min).toFixed(3); } });
+    nodes[id] = s; nodes[`${id}-v`] = Object.assign(el('OUTPUT'), { id: `${id}-v` }); addNumberField(s); showValue(id, v);
+  }
+  const type = (id, text) => { const f = nodes[`${id}-v`]; f.value = text; f.on.change(); return [getByPath(cfg, map[id]), f.value, nodes[id].attrs['aria-valuetext'], toasts.splice(0).join()].join('|'); };
+  const typed = [type('widthCm', '53'), type('ceilingM', '2,75'), type('ceilingM', '3.1'), type('widthCm', '200'), type('widthCm', 'абв'), type('widthCm', ''), type('chimneyBends', '9')];
+  ok(typed.join(' ; ') === '53|53|53 см| ; 2.8|2.8|2.8 м| ; 3.1|3.1|3.1 м| ; 140|140|140 см|Можна від 30 до 140 см. ; 140|140|140 см| ; 140|140|140 см| ; 4|4|4|Можна від 0 до 4.', 'Число біля повзунка: кома й крапка, крок, межі з підказкою; порожнє й літери нічого не міняють', typed.join(' ; '));
+
+  // Рядки, які читач екрана озвучує сам, без змін не переписуються.
+  let writes = 0; const line = { get textContent() { return this.s || ''; }, set textContent(s) { this.s = s; writes++; } }, setLive = run({ document: { getElementById: () => line } }, `${part('function setLive(', '// Порада під розрахунком кімнати')}\nreturn setLive;`);
+  setLive('x', 'а'); setLive('x', 'а'); setLive('x', 'б');
+  ok(writes === 2 && ['roomAdvice', 'phiStatus'].every((id) => new RegExp(`id="${id}"[^>]* role="status"`).test(page) && app.includes(`setLive('${id}', `)), 'Порада й стан повітря: читач екрана чує їх лише тоді, коли текст змінився', String(writes));
+  // Вікна: рідний <dialog> із назвою; Escape, фокус усередині й повернення фокуса - його власні.
+  ok(['compareModal', 'tour'].every((id) => new RegExp(`<dialog id="${id}" aria-labelledby="(\\w+)">[\\s\\S]*?<h2 id="\\1"`).test(page) && app.includes(`getElementById('${id}').showModal()`) && app.includes(`getElementById('${id}').close()`)) && !/style\.display = 'flex'/.test(app), 'Порівняння й Тур - рідні вікна <dialog> з назвою');
+  // Контраст за WCAG: білий текст на кнопках не менше 4.5, рамка полів до панелі не менше 3.
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); }, bg = (sel) => css.match(new RegExp(`(?:^|\\n)${sel}\\{[^}]*background:(#[0-9a-f]{6})`))[1];
+  const seen = ['button', 'button\\.ghost', 'button\\.green', 'button\\.accent', '#toasts \\.toast-btn\\.primary'].map((s) => +ratio(bg(s), '#ffffff').toFixed(2)), field = +ratio(css.match(/--field:(#[0-9a-f]{6})/)[1], '#14171d').toFixed(2);
+  ok(seen.every((r) => r >= 4.5) && field >= 3, 'Контраст: текст кнопок від 4.5, рамка полів від 3', JSON.stringify([seen, field]));
+  // Легенда 3D: кольори - ті самі, що в деталей, слова - ті самі, що на повзунках; показано лише те, що видно.
+  const { AIR_COLORS } = await threeStub(), items = page.match(/<ul id="legend3d"[\s\S]*?<\/ul>/)[0], keyOf = { wood: 'primaryAirOpenPct', baffle: 'operationSecondaryAirPct', glass: 'airWashIntakePct' };
+  const wrong = Object.entries(AIR_COLORS).filter(([k, v]) => !css.includes(`.${k}{--dot:#${v.toString(16)}}`) || (keyOf[k] ? items.match(new RegExp(`class="${k}" data-i18n="(\\w+)"`))[1] !== page.match(new RegExp(`<label for="${keyOf[k]}" data-i18n="(\\w+)"`))[1] : !items.includes(`class="${k}"`)));
+  const legend = (f) => { const c = clone(defaultConfig), box = { q: {}, querySelector(s) { return (this.q[s.slice(1)] ??= {}); } }; f(c); run({ document: { getElementById: () => box }, config: c, hasDoorGlass }, `${part('function syncLegend()', 'const sectionPlane')}\nsyncLegend();`); return box.hidden ? 'немає' : ['baffle', 'glass', 'gas'].filter((k) => !box.q[k].hidden).join('+'); };
+  const shown = [legend(() => {}), legend((c) => { c.flow.visible = true; }), legend((c) => { c.door.glass = false; }), legend((c) => { c.secondaryAir.bottomIntake = false; }), legend((c) => { c.viewMode = 'drawing-front'; }), legend((c) => { c.visibility.airChannels = false; })].join(' ');
+  ok(wrong.length === 0 && shown === 'baffle+glass baffle+glass+gas baffle glass немає немає', 'Легенда 3D: кольори деталей, слова повзунків, лише видиме', `${wrong} ${shown}`);
+  // Модель на аркуші: угорі й у штампі; без назви аркуш такий, як був. Назва з чужими знаками розмітку не ламає.
+  const c7 = applyModelPreset(normalizeConfig(clone(defaultConfig)), 'ws7'), plain = buildDrawingSVG(c7, 'uk', '1.1.2027'), named = buildDrawingSVG(c7, 'uk', '1.1.2027', 'WS-7 <b>');
+  ok(named.replace('<tspan font-weight="bold" fill="#172033">WS-7 &lt;b&gt;</tspan> · ', '').replace(' · WS-7 &lt;b&gt;</text>', '</text>') === plain && !plain.includes('WS-7'), 'Аркуш креслення: назва моделі вгорі й у штампі, решта без змін');
+}
+
 // Телефон (фаза 5): справжній код шторки, «Поділитися» і вибору моделі з app.js на підміненій сторінці.
 {
   const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), app = read('../js/app.js'), css = read('../css/styles.css'), page = read('../index.html');
@@ -6026,8 +6102,8 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   const share = async (coarse, native) => {
     const log = [], button = {};
     await run({
-      config: clone(defaultConfig), encodeConfig, t: T5, location: { href: 'https://x.test/' }, matchMedia: () => ({ matches: coarse }), setTimeout: () => {}, window: { prompt: () => log.push('prompt') },
-      navigator: { share: native && (async (d) => { log.push(d.url.startsWith('https://x.test/#config=') ? 'share' : 'bad'); if (native !== 'ok') throw Object.assign(new Error(native), { name: native }); }), clipboard: { writeText: async () => { log.push('copy'); } } },
+      config: clone(defaultConfig), encodeLink: () => '1', t: T5, location: { href: 'https://x.test/' }, matchMedia: () => ({ matches: coarse }), setTimeout: () => {}, window: { prompt: () => log.push('prompt') },
+      navigator: { share: native && (async (d) => { log.push(d.url === 'https://x.test/#s=1' ? 'share' : 'bad'); if (native !== 'ok') throw Object.assign(new Error(native), { name: native }); }), clipboard: { writeText: async () => { log.push('copy'); } } },
       document: { getElementById: () => button },
     }, `${part('async function shareConfig()', 'function downloadScreenshot(')}\nreturn shareConfig();`);
     return log.join('+');
@@ -6038,7 +6114,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   const listed = (config) => run({ config, modelOf, safe: (f) => f() }, `${part('const ownModelId =', 'const selectOwnModel')}\nreturn ownModelId();`);
   const mk = (id) => { const c = applyModelPreset(clone(defaultConfig), id); applyModePreset(c, c.operation.mode); return designInternals(c); }, own = mk('ws3'); own.dimensions.widthCm = 60;
   const list = [...Object.keys(MODEL_PRESETS).map((id) => listed(mk(id))), listed(own)].join(' ');
-  ok(list === `${Object.keys(MODEL_PRESETS).join(' ')} ws6` && (app.match(/selectOwnModel\b/g) || []).length === 4 && app.includes('select.value || ownModelId()'), 'Список моделей показує модель відкритої печі, для власного розміру - WS-6', list);
+  ok(list === `${Object.keys(MODEL_PRESETS).join(' ')} ws6` && (app.match(/selectOwnModel\b/g) || []).length === 5 && app.includes('select.value || ownModelId()'), 'Список моделей показує модель відкритої печі, для власного розміру - WS-6', list);
   // Розмітка й стилі: 3D над шторкою, цілі 44 px, «Скасувати» вгорі, розмір 3D з контейнера.
   const menu = page.slice(page.indexOf('<div id="moreMenu">'), page.indexOf('<aside id="panel">'));
   ok(['screenshot', 'exportGltf', 'exportStl', 'showTour'].every((id) => menu.includes(`id="${id}"`)) && /@media \(max-width:760px\),\(pointer:coarse\)\{\n {2}button,select[^{]*\{min-height:44px/.test(css) && /#canvas-container,#drawing-overlay\{bottom:calc\(var\(--sheet\)/.test(css)
@@ -6047,7 +6123,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
 
 // Назви файлів (js/filenames.js): модель, вид документа, дата. Готову модель файл називає лише тоді, коли це справді вона.
 {
-  const { fileName, modelOf } = await import('../js/filenames.js'), { html, raw } = await import('../js/html.js'), { readdirSync } = await import('node:fs');
+  const { fileName, modelOf, stoveName } = await import('../js/filenames.js'), { html, raw } = await import('../js/html.js'), { readdirSync } = await import('node:fs');
   const jsDir = new URL('../js/', import.meta.url), read = (f) => readFileSync(new URL(f, jsDir), 'utf8').replace(/\r\n/g, '\n'), app = read('app.js');
   const night = { getFullYear: () => 2026, getMonth: () => 0, getDate: () => 5, toISOString: () => '2026-01-04T22:30:00.000Z' }; // 00:30 у Києві, а за UTC ще вчора
   const design = (c) => designInternals(normalizeConfig(c)), first = design(clone(defaultConfig)), none = () => {};
@@ -6064,7 +6140,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   const press = async (config, lang) => {
     const saved = [], on = {}, keep = (name, what) => { saved.push([String(name), String(what)]); };
     run({
-      config, lang, HAS_3D: true, stove: {}, fileName: (c, l, what, ext) => fileName(c, l, what, ext, night), buildBOM, bomToCsv, buildDrawingSVG, buildDXF, html, raw,
+      config, lang, HAS_3D: true, stove: {}, fileName: (c, l, what, ext) => fileName(c, l, what, ext, night), buildBOM, bomToCsv, buildDrawingSVG, stoveName, buildDXF, html, raw,
       document: { createElement: () => ({ click() { keep(this.download, this.href); } }), getElementById: (id) => ({ addEventListener: (e, f) => { on[id] = f; } }) },
       URL: { createObjectURL: (b) => b.text, revokeObjectURL: none }, Blob: class { constructor(parts) { this.text = parts.join(''); } }, setTimeout: none,
       renderer: { domElement: { toDataURL: () => 'PNG' } }, getTestLog: () => [{}], csvDate: String, csvField: String,
@@ -6081,7 +6157,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   };
   for (const lang of ['uk', 'en']) {
     const inside = [/^date,mode/, lang === 'en' ? /^\ufeffNo,Part,/ : /^\ufeff№,Деталь,/, /^<svg/, /^999\n/, /^PNG$/, /^<!doctype html>/, /^\{\n {2}"/, /^"3D gltf"$/, /^3D stl$/], saved = await press(ws3, lang), names = saved.map((x) => x[0]).join(' ');
-    ok(names === want[lang] && saved[2][1] === buildDrawingSVG(ws3, lang) && inside.every((re, i) => re.test(saved[i][1])), `Дев'ять кнопок (${lang}): кожен файл має модель, вид документа й місцеву дату; журнал тестів - без моделі`, names);
+    ok(names === want[lang] && saved[2][1] === buildDrawingSVG(ws3, lang, undefined, 'WS-3') && (saved[2][1].match(/WS-3/g) || []).length === 2 && saved[5][1].includes('<p>WS-3 · ') && inside.every((re, i) => re.test(saved[i][1])), `Дев'ять кнопок (${lang}): кожен файл має модель, вид документа й місцеву дату; журнал тестів - без моделі`, names);
     const more = [...await press(proto, lang), ...await press(design(change(ws3, (c) => { c.dimensions.widthCm = 60; })), lang)].map((x) => x[0]), odd = more.filter((n) => !/^[\p{L}\d.-]+$/u.test(n) || (/\.(dxf|gltf|stl)$/.test(n) || lang === 'en') && /[^\w.-]/.test(n));
     ok(more.length === 18 && odd.length === 0, `Назви файлів (${lang}): лише букви, цифри, дефіс і крапка; DXF, GLTF і STL латиницею`, odd.join(' '));
   }

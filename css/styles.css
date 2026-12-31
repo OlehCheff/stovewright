@@ -1,6 +1,8 @@
 :root{
+  color-scheme:dark;
   --bg:#0f1115; --panel:rgba(20,23,29,.92); --line:#2a2f3a; --txt:#e8ebf1; --muted:#9aa3b2;
   --accent:#4f8cff; --accent2:#22c55e; --danger:#ef4444; --warn:#f59e0b; --info:#3b82f6;
+  --field:#667085; /* рамка полів: 3:1 до тла панелі */
   --radius:14px;
 }
 *{margin:0;padding:0;box-sizing:border-box}
@@ -8,6 +10,10 @@ html,body{height:100%}
 body{font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var(--txt);overflow:hidden}
 #canvas-container{position:fixed;inset:0}
 #canvas-container canvas{display:block}
+/* Легенда 3D: ті самі кольори, що AIR_COLORS у stove-builder.js, і ті самі слова, що на повзунках повітря. */
+#legend3d{position:absolute;right:14px;bottom:14px;list-style:none;display:grid;gap:5px;padding:8px 11px;border-radius:9px;background:var(--panel);font-size:12px;pointer-events:none}
+#legend3d li::before{content:'';display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:var(--dot)}
+#legend3d .wood{--dot:#4f8cff}#legend3d .baffle{--dot:#22c55e}#legend3d .glass{--dot:#c084fc}#legend3d .gas{--dot:#ef4444}
 #sheetToggle,#moreToggle{display:none}
 #moreMenu{display:contents}
 #drawing-overlay{position:fixed;inset:0;pointer-events:none;z-index:5;display:none}
@@ -25,18 +31,36 @@ body{font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var
 #panel summary::-webkit-details-marker{display:none}
 #panel details .body{padding:10px 11px 12px}
 .row{margin:9px 0}
-.row label{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--txt);margin-bottom:5px}
-.row label output{color:var(--muted);font-variant-numeric:tabular-nums}
+/* Підпис, праворуч значення, нижче на всю ширину саме поле. */
+.row{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center;font-size:12.5px}
+.row>:not(label,output,span){grid-column:1/-1}
+.row output,#modeHint{color:var(--muted);font-variant-numeric:tabular-nums}
+#modeHint{text-align:right}
+/* Число можна вписати: рамка охоплює і його, і одиницю. */
+.num{display:flex;align-items:center;gap:3px;position:relative;padding:3px 7px;border:1px solid var(--field);border-radius:7px;background:#11151c;color:var(--muted);cursor:text}
+.num input{width:4.2ch;border:0;outline:0;background:none;color:var(--txt);font:inherit;font-variant-numeric:tabular-nums;text-align:right}
+.num:focus-within{outline:2px solid #fff;outline-offset:1px}
+.num:has(:disabled){opacity:.45}
 input[type=range]{width:100%;accent-color:var(--accent)}
-input[type=color]{width:100%;height:30px;border:1px solid var(--line);border-radius:8px;background:#111}
-select{width:100%;padding:8px;border-radius:8px;background:#11151c;color:var(--txt);border:1px solid var(--line)}
+input[type=color]{width:100%;height:30px;border:1px solid var(--field);border-radius:8px;background:#111}
+select{width:100%;padding:8px;border-radius:8px;background:#11151c;color:var(--txt);border:1px solid var(--field)}
 .check{display:flex;gap:8px;align-items:center;font-size:13px;margin:7px 0}
+#roomCard{border:1px solid var(--accent);border-radius:10px;margin:10px 0 8px;padding:10px 11px 12px}
+#roomCard h2{font-size:15px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:end}
+.pair .row{min-width:0}
+.pair:has(select){grid-template-columns:1.16fr 1fr;gap:0 8px}
+.pair select{padding:8px 3px;text-overflow:ellipsis} /* щоб «Кімната / будинок» не обрізалося */
+.room-advice{margin-top:9px;font-size:14px;font-weight:700}
+[hidden]{display:none!important}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-button{flex:1 1 auto;padding:9px 10px;border:0;border-radius:9px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer;font-size:13px}
+button{flex:1 1 auto;padding:9px 10px;border:0;border-radius:9px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;font-size:13px}
 button.ghost{background:#2a3040}
-button.green{background:var(--accent2)}
-button.accent{background:#c56a2d}
+button.green{background:#15803d}
+button.accent{background:#b45309}
 button:active{transform:translateY(1px)}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+summary:focus-visible{outline-offset:-2px}
 #physics{font-size:13px}
 #physics .kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 #physics .card{background:#12161d;border:1px solid var(--line);border-radius:10px;padding:8px}
@@ -83,13 +107,19 @@ button:active{transform:translateY(1px)}
 .calibration-result b{color:#fbbf24}
 .phi-gauge{margin-top:8px;padding:8px 4px 10px;border:1px solid var(--line);border-radius:9px;background:#101820}
 .phi-track{position:relative;height:10px;background:#1a1f2a;border-radius:4px;margin:0 8px 6px}
-/* Смуга Φ 0.4–0.5 у тій самій мапі, що й маркер у renderPhiGauge: (Φ−0.1)/0.9 → 33.33 %…44.44 % треку */
-.phi-band{position:absolute;left:33.33%;right:55.56%;top:0;bottom:0;background:rgba(34,197,94,.4);border-radius:4px}
+/* «Добре» = Φ 0.5…0.4, тобто λ 2…2.5, у тій самій мапі, що й маркер у renderPhiGauge: (λ−1)/2.5 -> 40…60 % треку */
+.phi-scale{display:flex;justify-content:space-between;font-size:12px;margin:0 8px 7px}
+.phi-scale span{flex:1}.phi-scale span:nth-child(2){text-align:center}.phi-scale span:last-child{text-align:right}
+.phi-band{position:absolute;left:40%;right:40%;top:0;bottom:0;background:rgba(34,197,94,.4);border-radius:4px}
 .phi-marker{position:absolute;top:-3px;width:4px;height:16px;background:#f97316;border-radius:2px;transform:translateX(-2px);transition:left .12s linear}
-.phi-label{font-size:11px;color:var(--muted);text-align:center;margin-bottom:2px}
-.phi-status{font-size:11.5px;color:#fbbf24;text-align:center}
-#tour{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
-#tour .card{max-width:520px;max-height:90vh;overflow:auto;margin:12px;background:#151a23;border:1px solid var(--line);border-radius:14px;padding:18px}
+.phi-status{font-size:12px;color:#fbbf24;text-align:center;margin-top:4px}
+.row-hint{font-size:11.5px;color:var(--muted);margin-top:1px}
+#phiTuner .row{margin-bottom:13px}
+/* Вікна поверх сторінки: рідний <dialog> сам тримає фокус усередині, закривається Escape і повертає фокус кнопці. */
+dialog{margin:auto;width:min(620px,calc(100% - 24px));max-height:90vh;overflow:auto;background:#151a23;color:var(--txt);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 70px rgba(0,0,0,.55)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog .card{padding:16px}
+#tour{max-width:520px}
 #tour h2{font-size:16px;margin-bottom:8px}
 #tour ol{margin:8px 0 12px 18px;font-size:13.5px;line-height:1.55;color:#d5dbe6}
 #topbar{position:fixed;top:14px;right:14px;z-index:10;display:flex;gap:8px}
@@ -99,10 +129,9 @@ button:active{transform:translateY(1px)}
 #validationList li.error{border-color:#991b1b;color:#fecaca}
 #validationList li.warning{border-color:#854d0e;color:#fde68a}
 #validationList li.ok{border-color:#166534;color:#bbf7d0}
-#compareModal{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.62);padding:16px}
-#compareModal .card{width:min(620px,100%);max-height:90vh;overflow:auto;background:#151a23;border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 20px 70px rgba(0,0,0,.55)}
 .modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .modal-head h2{font-size:16px}
+.modal-head button{flex:0 0 auto;min-width:36px}
 .compare-table{width:100%;border-collapse:collapse;font-size:13px}
 .compare-table th,.compare-table td{border-bottom:1px solid var(--line);padding:8px;text-align:right}
 .compare-table th:first-child,.compare-table td:first-child{text-align:left;color:var(--muted)}
@@ -119,6 +148,11 @@ button:active{transform:translateY(1px)}
   .sheet-closed #panel{overflow:hidden;padding-bottom:0}
   .sheet-closed #panel>:not(#sheetToggle){display:none}
   .sheet-closed #sheetToggle{margin-bottom:0}
+  #roomCard{margin-top:5px;padding:7px 9px 12px}
+  .pair:has(select){grid-template-columns:1.12fr 1fr}
+  .pair select{padding-inline:2px}
+  #roomCard .row,#roomCard .room-result,#roomCard .room-advice,#roomCard .btns{margin:5px 0 0} /* порада з кнопкою видна без прокрутки */
+  #legend3d{right:8px;bottom:4px;gap:3px;padding:5px 9px;font-size:11.5px}
   #topbar{top:8px;right:8px;z-index:36}
   #topbar button{white-space:nowrap}
   #moreToggle{display:block;font-size:18px;line-height:1}
@@ -128,11 +162,12 @@ button:active{transform:translateY(1px)}
 /* Палець замість миші: цілі не нижчі за 44 px; шрифт полів 16 px, щоб iOS не збільшував сторінку при виборі. */
 @media (max-width:760px),(pointer:coarse){
   button,select,input[type=range],input[type=color],#notices .notice button{min-height:44px;min-width:44px}
-  select{font-size:16px}
+  select,.num input{font-size:16px}
+  .num::after{content:'';position:absolute;inset:-8px -6px} /* палець влучає в 44 px, хоч рамка нижча */
   #panel summary{padding:14px 11px}
   .check{margin:0;min-height:44px}
   .check input{flex:0 0 auto;width:22px;height:22px}
-  .check label{flex:1;display:flex;justify-content:flex-start;align-items:center;min-height:44px;margin:0}
+  .check label{flex:1;display:flex;align-items:center;min-height:44px}
 }
 .hint{font-size:12px;opacity:.85;margin:4px 0}
 .hint.ok{color:#86efac}
@@ -156,7 +191,7 @@ button:active{transform:translateY(1px)}
 #toasts .toast.warn{border-color:#f59e0b}
 #toasts .toast-text{flex:1 1 260px}
 #toasts .toast-btn{flex:0 0 auto}
-#toasts .toast-btn.primary{background:#4f8cff;color:#fff;border-color:#4f8cff}
+#toasts .toast-btn.primary{background:#2563eb}
 /* Телефон: стовпчик угорі, тости перші - «Скасувати» не ховається ні за шторку, ні за край екрана. */
 @media (max-width:760px){
   #stack{top:60px;bottom:auto;max-height:calc(100% - 76px)}
@@ -167,7 +202,7 @@ button:active{transform:translateY(1px)}
 
 /* Без WebGL: повідомлення замість полотна і вимкнені 3D-елементи керування. */
 #no-webgl{position:absolute;top:50%;left:calc(50% + 183px);transform:translate(-50%,-50%);max-width:min(520px,calc(100vw - 420px));padding:18px 20px;border:1px solid var(--warn);border-radius:12px;background:rgba(27,34,48,.94);color:var(--txt);font-size:14px;line-height:1.5;text-align:center}
-[data-needs-3d][disabled]{opacity:.45;cursor:not-allowed}
+[data-needs-3d][disabled],button:disabled{opacity:.45;cursor:not-allowed}
 /* Вузький екран: панель займає низ, тож повідомлення - угорі, над усім (z-index вище за панель). */
 @media (max-width:760px){#no-webgl{position:fixed;z-index:40;left:50%;top:64px;bottom:auto;transform:translateX(-50%);width:calc(100vw - 32px);max-width:none}}
 

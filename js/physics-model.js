@@ -1,5 +1,5 @@
 // PhysicsModel v5 — оціночна airflow/thermal модель, не CFD і не сертифікація.
-import { EFFICIENCY_LOW_PCT, CREOSOTE_WARN_C, CREOSOTE_DANGER_C, CONNECTOR_MAX_CM, STEEL_THIN_MM, PHI_RICH_WARN, PHI_LEAN_INFO, PHI_TARGET } from './thresholds.js';
+import { EFFICIENCY_LOW_PCT, CREOSOTE_WARN_C, CREOSOTE_DANGER_C, CONNECTOR_MAX_CM, STEEL_THIN_MM, PHI_RICH_WARN, PHI_LEAN_INFO } from './thresholds.js';
 import {
   OPERATION_PRESETS, rearOutletLayout, bottomIntakeGeometry, hasDoorGlass, INTAKE_MIN_STOP_PCT, intakeSlotRatio, SECONDARY_AREA_PER_LITER_CM2,
   isFrameBaffle, isTubeDoor, baffleEffectiveHeightCm, frameBaffleDesign, sizeFrameHoles, tubeDoorMaxCm, flueAxisZ,
@@ -564,13 +564,13 @@ export const PhysicsModel = {
     // Φ для порогів — ОДНЕ округлення (2 знаки), те саме віддається в metrics.equivalenceRatio2 для Φ-датчика.
     const phi2 = round(equivalenceRatio, 2);
     if (phi2 > PHI_RICH_WARN && mode !== 'overnight')
-      warnings.push({ level: 'warn', code: 'MIX_RICH', message: `Замало повітря (Φ=${phi2}): дим і CO. Додайте вторинне/третинне повітря.` });
+      warnings.push({ level: 'warn', code: 'MIX_RICH', message: 'Замало повітря: дим, сажа, чадний газ. Додайте його в блоці «Повітря для горіння».' });
     // Поріг 0.35, а не 0.33: Φ = 1/λ, а λ = 1.4 + 1.6·airMix; повністю відкрита
     // піч дає airMix = 1.5 (1/AIR_OPEN_REF), тобто λ = 3.8 і Φ ≈ 0.26.
     // Start-up навмисно гонить усі входи навстіж (розпал, тяга), тож Φ ≈ 0.32 там
     // норма, а не помилка — як MIX_RICH для overnight.
     if (phi2 < PHI_LEAN_INFO && mode !== 'start-up')
-      warnings.push({ level: 'info', code: 'MIX_LEAN', message: `Багато повітря (Φ=${phi2}): зона охолоджується, зайві втрати.` });
+      warnings.push({ level: 'info', code: 'MIX_LEAN', message: 'Забагато повітря: тепло летить у трубу. Зменште його в блоці «Повітря для горіння».' });
     // Порівняння з тим самим округленням (до °C), що в повідомленні, інакше при 149.6 °C
     // писало б «Димові гази на виході 150°C < 150°C».
     // Рівень: < 100 °C — danger (поверхня труби стабільно нижче точки роси кислих
@@ -590,7 +590,7 @@ export const PhysicsModel = {
     if (intake.buildable && intake.square && secondaryPct < INTAKE_MIN_STOP_PCT)
       warnings.push({ level: 'warn', code: 'SECONDARY_SLIDE_LOW', message: `Засувку повітря бафля відкрито на ${round(secondaryPct, 0)} % (менше ${INTAKE_MIN_STOP_PCT} %): вторинне горіння задихається (дим, креозот). Відкрийте її більше.` });
     if (intake.buildable && !intake.square && secondaryPct < INTAKE_MIN_STOP_PCT)
-      warnings.push({ level: 'warn', code: 'SECONDARY_INTAKE_LOW', message: `Повзун нижнього входу secondary ${round(secondaryPct, 0)} % < ${INTAKE_MIN_STOP_PCT} %: вторинне горіння задихається (дим, креозот). На печі поставте механічний упор ${INTAKE_MIN_STOP_PCT} %.` });
+      warnings.push({ level: 'warn', code: 'SECONDARY_INTAKE_LOW', message: `Повітря бафля відкрито на ${round(secondaryPct, 0)} % (менше ${INTAKE_MIN_STOP_PCT} %): вторинне горіння задихається (дим, креозот). На печі поставте механічний упор ${INTAKE_MIN_STOP_PCT} %.` });
     if (catalystEnabled && !catalystActive)
       warnings.push({ level: 'info', code: 'CATALYST_COLD', message: `Каталізатор не прогрітий (${round(combustionTempC, 0)}°C < ${round(catalystLightoffC, 0)}°C) — байпас відкрито.` });
     // Практична рекомендація для патрубка печі ~0.4 м (CONNECTOR_MAX_CM): довша
@@ -823,52 +823,3 @@ export function optimizeConfig(config, prepare) {
   // виходу користувачу каже помилка REAR_OUTLET_NO_ROOM у validateConfig.
   return bestFit || best;
 }
-
-// Φ-тюнер: підбір трьох важелів повітря (primary, secondary, air-wash intake),
-// щоб Φ вийшло найближче до цілі. Air-wash — третій важіль, бо λ тепер із ПЛОЩ,
-// а щілина завіси (≈78 % відкритої площі medium) домінує: без неї два слайдери
-// primary/secondary рухають Φ лише в вікні ≈0.45–0.49 і не доходять до зони
-// 0.4–0.5 у start-up/high/overnight. Щілина gapCm — це габарит, а не регулювання,
-// тож не чіпаємо її. Межі — межі слайдерів (secondary ≥ INTAKE_MIN_STOP_PCT).
-// Тюнер ТРИМАЄ ШВИДКІСТЬ ГОРІННЯ: з Φ у цільовій зоні комбінацій (p, s, w) багато,
-// а primary тепер головний важіль потужності (fuelBedAir), тож без цього кроку
-// «Авто в зону» міняв би потужність у ×0.35…×4.8. Тому до оцінки додано
-// HOLD_BURN_RATE_W·|fuelBedAir_проби − fuelBedAir_до|: при рівній Φ беремо
-// комбінацію з тим самим повітрям ложа (тобто крутимо переважно air-wash і
-// secondary). ОЦІНКА, не вимір: 0.1 (на 50 клітинках пресет × режим усі Φ у
-// 0.435–0.496, потужність start-up/low/medium/high ×0.93…1.07). ВИНЯТОК — overnight:
-// режим задуманий багатим (Φ ≈ 0.6, MIX_RICH для нього вимкнено), тож щоб потрапити в зону
-// 0.4–0.5, тюнер відкриває повітря, і потужність overnight зростає ×1.44…1.69 (на шляху
-// keepBaffle; на повному шляху UI ×1.48…1.72: WS-6 1.73 → 2.57 кВт, 10.6 → 8.0 год), а Φ лягає
-// у верхню частину зони (0.493–0.496 на keepBaffle, 0.467–0.491 на UI); довести її до 0.45 на
-// keepBaffle коштувало б ×4.7…5.9. Тобто в overnight «Авто в зону» НЕ тримає швидкість
-// горіння, а міняє її (про це сказано в підказці intakeNote). Результат однаковий для ваги
-// 0.1…0.4; при 0.05 і нижче overnight знову стрибає (keepBaffle ×4.6…5.9, UI ×3.4…6.3).
-const HOLD_BURN_RATE_W = 0.1;
-// Нічию розв'язуємо меншим зсувом від поточних положень: 1e-5 на 1 % ходу — це
-// не зсуває мету більш ніж на ≈0.003, але не дає тюнеру без потреби крутити все.
-// Чиста функція (app.js лише застосовує результат), щоб її можна було тестувати.
-export function fitAirToPhi(config, target = PHI_TARGET) {
-  const p0 = +config?.primaryAir?.openPct || 0;
-  const s0 = +config?.operation?.secondaryAirPct || 0;
-  const w0 = +config?.airWash?.intakePct || 0;
-  const bed0 = PhysicsModel.evaluate(config).breakdown.fuelBedAir;
-  // Без скла air-wash немає: тюнер його не крутить (лишає записане значення), підбирає лише primary й secondary.
-  const washSteps = hasDoorGlass(config) ? [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] : [w0];
-  let best = null;
-  for (let p = 15; p <= 95; p += 5) for (let s = INTAKE_MIN_STOP_PCT; s <= 90; s += 10) for (const w of washSteps) {
-    const probe = {
-      ...config,
-      primaryAir: { ...config?.primaryAir, openPct: p },
-      operation: { ...config?.operation, secondaryAirPct: s },
-      airWash: { ...config?.airWash, intakePct: w },
-    };
-    const probed = PhysicsModel.evaluate(probe);
-    const phi = probed.metrics.equivalenceRatio;
-    const score = Math.abs(phi - target) + HOLD_BURN_RATE_W * Math.abs(probed.breakdown.fuelBedAir - bed0)
-      + 1e-5 * (Math.abs(p - p0) + Math.abs(s - s0) + Math.abs(w - w0));
-    if (!best || score < best.score) best = { score, primaryPct: p, secondaryPct: s, washIntakePct: w, phi };
-  }
-  return best;
-}
-

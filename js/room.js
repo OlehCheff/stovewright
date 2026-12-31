@@ -1,6 +1,6 @@
 // Підбір печі під приміщення: потрібна потужність з об'єму/площі та призначення,
 // далі автопідбір габаритів (з внутрішньою геометрією під макс. ККД).
-import { normalizeConfig, applyModePreset } from './config.js';
+import { normalizeConfig, applyModePreset, applyModelPreset, MODEL_PRESETS, isFrameBaffle } from './config.js';
 import { OVERSIZE_RATIO } from './thresholds.js';
 import { PhysicsModel } from './physics-model.js';
 import { designInternals } from './autodesign.js';
@@ -92,4 +92,24 @@ export function evaluateRoom(cfg) {
     status: !enough ? 'low' : ratio > OVERSIZE_RATIO ? 'oversized' : 'ok',
     ratio: round(ratio, 2),
   };
+}
+
+// Готова модель такою, якою її поставить кнопка: з вашими димоходом і дровами та режимом призначення печі.
+export function modelForRoom(cfg, id) {
+  const c = applyModelPreset(structuredClone(cfg), id);
+  applyModePreset(c, (PURPOSES[c.room.purpose] || PURPOSES.room).mode);
+  return designInternals(c);
+}
+// Найменша готова модель, якої досить для приміщення: { id, room } або null, коли замала й найбільша.
+// Прототип не радимо: його ще не випробувано. Приміщення печі не міняє, тож моделі рахуємо раз, а повзунок площі їх не перебудовує.
+const ADVICE_IDS = Object.keys(MODEL_PRESETS).filter((id) => !isFrameBaffle(MODEL_PRESETS[id].patch));
+let cached = { key: '', models: [] };
+export function adviseModel(cfg) {
+  const { room, camera, colors, ...rest } = modelForRoom(cfg, ADVICE_IDS[0]), key = JSON.stringify(rest);
+  if (cached.key !== key) cached = { key, models: ADVICE_IDS.map((id) => ({ id, config: modelForRoom(cfg, id) })) };
+  for (const { id, config } of cached.models) {
+    const r = evaluateRoom({ ...config, room: cfg.room });
+    if (r.enough) return { id, room: r };
+  }
+  return null;
 }

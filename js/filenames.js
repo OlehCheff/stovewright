@@ -27,13 +27,14 @@ export function modelOf(cfg) {
   return { id: ids.find((id) => (MODEL_PRESETS[id].patch.baffle.type || 'plate') === cfg.baffle.type) || ids[0], changed: true };
 }
 
-function stoveName(cfg, lang) {
+// Назва печі словами: «WS-7», «WS-3 прототип зі змінами», «піч 60x50x80». Та сама на аркуші креслення, у звіті й у файлі (там через дефіс).
+export function stoveName(cfg, lang, unit = '') {
   const tx = FILE_TXT[lang];
   let model = null;
   try { model = modelOf(cfg); } catch (e) { console.error('model name failed:', e); } // ім'я не має зривати збереження: лишаються розміри
-  if (!model) return `${tx.own}-${SIZES.map((k) => Math.round(cfg.dimensions[k] * 10) / 10).join('x')}`;
-  const label = STR[lang][MODEL_PRESETS[model.id].labelKey].split(' · ')[0].replace(/\s+/g, '-'); // «WS-3 прототип · ~3.1 кВт»: лише назва
-  return model.changed ? `${label}-${tx.changed}` : label;
+  if (!model) return `${tx.own} ${SIZES.map((k) => Math.round(cfg.dimensions[k] * 10) / 10).join('x')}${unit && ` ${unit}`}`;
+  const label = STR[lang][MODEL_PRESETS[model.id].labelKey].split(' · ')[0]; // «WS-3 прототип · ~3.1 кВт»: лише назва
+  return model.changed ? `${label} ${tx.changed}` : label;
 }
 
 // cfg = null - у файлі не одна піч (журнал тестів), тож моделі в імені немає. Без ext - заголовок друкованого звіту: браузер
@@ -41,5 +42,5 @@ function stoveName(cfg, lang) {
 export function fileName(cfg, lang, what, ext = '', now = new Date()) {
   const l = lang === 'en' || LATIN_EXT.includes(ext) ? 'en' : 'uk';
   const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-  return [...(cfg ? [stoveName(cfg, l)] : []), FILE_TXT[l][what], day].join('-') + (ext && `.${ext}`);
+  return [...(cfg ? [stoveName(cfg, l).replace(/\s+/g, '-')] : []), FILE_TXT[l][what], day].join('-') + (ext && `.${ext}`);
 }

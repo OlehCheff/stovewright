@@ -58,7 +58,7 @@ export function designInternals(cfg, options = {}) {
   // Secondary: поперечна SS-труба з отворами; кількість і Ø масштабуються від
   // топки (sizeSecondaryHoles у config.js — там же й обґрунтування 0.082 см²/л).
   // Було «~1% об'єму топки, стеля 4 см²» → 15×Ø3 мм = 1.06 см² на Standard,
-  // тобто 2.7 % площі всіх входів повітря: повзун secondary у Φ-тюнері рухав
+  // тобто 2.7 % площі всіх входів повітря: повзунок повітря бафля рухав
   // λ 2.01→2.46, чого залізо з такими отворами фізично дати не могло.
   const linerCmEst = (+cfg.materials.firebrickThicknessCm || 4) + 3;
   const innerWEst = Math.max(10, w - steelCm * 2 - linerCmEst * 2);

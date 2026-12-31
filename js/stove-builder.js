@@ -21,6 +21,9 @@ export function disposeGroup(root) {
   });
 }
 
+// Кольори ручок і стрілок: у легенді 3D (css, #legend3d) ті самі. Повітря на скло фіолетове: блакитне губилось поруч із синім.
+export const AIR_COLORS = { wood: 0x4f8cff, baffle: 0x22c55e, glass: 0xc084fc, gas: 0xef4444 };
+
 export function buildStove(cfg, cache = new Map()) {
   const group = new THREE.Group();
   group.name = 'stove';
@@ -43,13 +46,13 @@ export function buildStove(cfg, cache = new Map()) {
   const ductM = mat(cache, 'duct', () => new THREE.MeshStandardMaterial({ color: 0x616872, roughness: 0.4, metalness: 0.58 }));
   // P6: внутрішня сталь (бафль, кутники, полиця, стояки) — окалина, не рама
   // дверцят; нержавійка — для вторинної/третинної труб. Схемні кольори
-  // (зелений/блакитний) лишаються тільки на зовнішніх ручках і стрілках потоків.
+  // (зелений/фіолетовий) лишаються тільки на зовнішніх ручках і стрілках потоків.
   const innerSteelM = mat(cache, 'inner-steel', () => new THREE.MeshStandardMaterial({ color: 0x5b554d, roughness: 0.72, metalness: 0.45 }));
   const stainlessM = mat(cache, 'stainless', () => new THREE.MeshStandardMaterial({ color: 0xb9bec4, roughness: 0.28, metalness: 0.9 }));
   const handleM = mat(cache, `handle|${cfg.colors.handle}`, () => new THREE.MeshStandardMaterial({ color: cfg.colors.handle, metalness: 0.85, roughness: 0.25 }));
-  const primaryAirM = mat(cache, 'primary-air', () => new THREE.MeshStandardMaterial({ color: 0x4f8cff, roughness: 0.35, metalness: 0.45 }));
-  const airWashM = mat(cache, 'air-wash', () => new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35, metalness: 0.45 }));
-  const secondaryAirM = mat(cache, 'secondary-air', () => new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.45, metalness: 0.4 }));
+  const primaryAirM = mat(cache, 'primary-air', () => new THREE.MeshStandardMaterial({ color: AIR_COLORS.wood, roughness: 0.35, metalness: 0.45 }));
+  const airWashM = mat(cache, 'air-wash', () => new THREE.MeshStandardMaterial({ color: AIR_COLORS.glass, roughness: 0.35, metalness: 0.45 }));
+  const secondaryAirM = mat(cache, 'secondary-air', () => new THREE.MeshStandardMaterial({ color: AIR_COLORS.baffle, roughness: 0.45, metalness: 0.4 }));
   const holeM = mat(cache, 'hole', () => new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.95 }));
   const gasketM = mat(cache, 'gasket', () => new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.9, metalness: 0.1 }));
   const glassM = mat(cache, `glass|${cfg.colors.glass}`,
@@ -453,67 +456,67 @@ export function buildStove(cfg, cache = new Map()) {
   };
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   // PRIMARY (синій): отвори під дверцятами → вгору в топку
-  addFlow(V(0, primaryY, d / 2 + 4), V(0, 0, -1), Math.max(6, d * 0.2), 0x4f8cff);
-  addFlow(V(0, primaryY + 1, d * 0.1), V(0, 1, 0), Math.max(6, (frame ? frameL.y0 : baffleY) * 0.35), 0x4f8cff);
+  addFlow(V(0, primaryY, d / 2 + 4), V(0, 0, -1), Math.max(6, d * 0.2), AIR_COLORS.wood);
+  addFlow(V(0, primaryY + 1, d * 0.1), V(0, 1, 0), Math.max(6, (frame ? frameL.y0 : baffleY) * 0.35), AIR_COLORS.wood);
   // SECONDARY (зелений): щілина спереду → канал під днищем → стояки вгору →
   // поперечна труба → отвори вниз
   if (intake.buildable) {
-    addFlow(V(0, intakeY, d / 2 + 6), V(0, 0, -1), Math.max(8, d * 0.5), 0x22c55e);
+    addFlow(V(0, intakeY, d / 2 + 6), V(0, 0, -1), Math.max(8, d * 0.5), AIR_COLORS.baffle);
   }
   if (frame) {
     // Рама: стояками вгору, боковими трубами до передньої, з неї - рівно вниз у вогонь.
     const L = frameL, mid = L.at(L.frontS, L.T / 2);
     for (const k of [-1, 1]) {
-      addFlow(V(k * L.riserX, steelT + 1, L.riserZ), V(0, 1, 0), Math.max(8, L.riserShort * 0.9), 0x22c55e);
+      addFlow(V(k * L.riserX, steelT + 1, L.riserZ), V(0, 1, 0), Math.max(8, L.riserShort * 0.9), AIR_COLORS.baffle);
       const p = L.at(L.sideS0, L.T / 2);
-      addFlow(V(k * L.sideX, p.y, p.z), V(0, L.sn, L.cs), Math.max(6, L.sideLong * 0.9), 0x22c55e);
-      addFlow(V(k * L.width * 0.45, mid.y, mid.z), V(-k, 0, 0), Math.max(6, L.width * 0.35), 0x22c55e);
+      addFlow(V(k * L.sideX, p.y, p.z), V(0, L.sn, L.cs), Math.max(6, L.sideLong * 0.9), AIR_COLORS.baffle);
+      addFlow(V(k * L.width * 0.45, mid.y, mid.z), V(-k, 0, 0), Math.max(6, L.width * 0.35), AIR_COLORS.baffle);
       addFlow(V(k * L.width * 0.2, L.holes.y, L.holes.z), V(0, -1, 0), Math.max(6, (L.holes.y - primaryY) * 0.4), 0xf97316);
     }
   } else {
     for (const x of [-riserGeom.x, riserGeom.x]) {
-      addFlow(V(x, riserGeom.y0 + 1, riserGeom.z), V(0, 1, 0), Math.max(8, riserGeom.lenCm * 0.8), 0x22c55e);
-      addFlow(V(x, arm.yCm, arm.z0), V(0, 0, 1), Math.max(6, arm.lenCm * 0.9), 0x22c55e);
+      addFlow(V(x, riserGeom.y0 + 1, riserGeom.z), V(0, 1, 0), Math.max(8, riserGeom.lenCm * 0.8), AIR_COLORS.baffle);
+      addFlow(V(x, arm.yCm, arm.z0), V(0, 0, 1), Math.max(6, arm.lenCm * 0.9), AIR_COLORS.baffle);
     }
-    addFlow(V(-tubeLen * 0.4, secTubeY + tubeR, secTubeZ), V(1, 0, 0), tubeLen * 0.8, 0x22c55e);
+    addFlow(V(-tubeLen * 0.4, secTubeY + tubeR, secTubeZ), V(1, 0, 0), tubeLen * 0.8, AIR_COLORS.baffle);
     addFlow(V(0, secTubeY - tubeR, secTubeZ), V(0, -1, 0), Math.max(4, (secTubeY - primaryY) * 0.3), 0xf97316);
   }
-  // AIR-WASH (блакитний): щілина → вниз по склу → під дрова
+  // AIR-WASH (фіолетовий): щілина → вниз по склу → під дрова
   if (wash) {
-    addFlow(V(0, wash.hoodBottomY - 2, d / 2 + 3), V(0, -1, 0), Math.max(10, doorHc * 0.7), 0x38bdf8);
-    addFlow(V(0, primaryY + 2, d / 2 + 1), V(0, 0, -1), Math.max(8, d * 0.3), 0x38bdf8);
+    addFlow(V(0, wash.hoodBottomY - 2, d / 2 + 3), V(0, -1, 0), Math.max(10, doorHc * 0.7), AIR_COLORS.glass);
+    addFlow(V(0, primaryY + 2, d / 2 + 1), V(0, 0, -1), Math.max(8, d * 0.3), AIR_COLORS.glass);
   }
   // ГАРЯЧІ ГАЗИ: вгору над бафлем → назад → в димохід
   // Рама: спереду, між бафлем і дверцятами, вгору; під кришкою - назад уздовж бафля до труби.
   const frontPassZ = frame ? frameL.zRear + (frameL.edge + innerD) / 2 : 0, backY = frame ? h - steelT - frameL.clearTopCm * 0.55 : 0;
   if (frame) {
-    addFlow(V(0, frameL.y0 - 6, frontPassZ), V(0, 1, 0), Math.max(8, backY - frameL.y0 + 6), 0xef4444);
+    addFlow(V(0, frameL.y0 - 6, frontPassZ), V(0, 1, 0), Math.max(8, backY - frameL.y0 + 6), AIR_COLORS.gas);
     addFlow(V(0, backY, frontPassZ), V(0, 0, -1), Math.max(10, frontPassZ - (outlet === 'rear' ? -d / 2 + steelT + 3 : chimZ)), 0xef7d32);
   } else {
-    addFlow(V(0, baffleY - 8, 0), V(0, 1, 0), Math.max(8, baffleY - 8), 0xef4444);
+    addFlow(V(0, baffleY - 8, 0), V(0, 1, 0), Math.max(8, baffleY - 8), AIR_COLORS.gas);
     addFlow(V(0, baffleY + 4, d / 2 - baffleGap * 0.4), V(0, 0, -1), Math.max(10, d * 0.42), 0xef7d32);
   }
   if (outlet === 'rear') {
     // Остання ділянка йде НАЗАД крізь комір, а не вгору крізь суцільну кришку.
-    addFlow(V(0, rl.yCm, -d / 2 + innerD * 0.15), V(0, 0, -1), Math.max(10, rl.connectorCm + d * 0.15), 0xef4444);
+    addFlow(V(0, rl.yCm, -d / 2 + innerD * 0.15), V(0, 0, -1), Math.max(10, rl.connectorCm + d * 0.15), AIR_COLORS.gas);
   } else {
     const upY = frame ? backY : baffleY + 5;
-    addFlow(V(0, upY, chimZ), V(0, 1, 0), Math.max(10, frame ? h - upY + 8 : h - baffleY - 8), 0xef4444);
+    addFlow(V(0, upY, chimZ), V(0, 1, 0), Math.max(10, frame ? h - upY + 8 : h - baffleY - 8), AIR_COLORS.gas);
   }
   flow.visible = cfg.flow.visible; shell.add(flow);
 
   // Шляхи для анімації повітря (аеродинаміка). Кожен — полілінія точок.
   const framePath = (k) => {
     const L = frameL, a = L.at(L.sideS0, L.T / 2), b = L.at(L.frontS, L.T / 2), x = k * L.riserX;
-    return { color: 0x22c55e, pts: [...(intake.buildable ? [V(0, intakeY, d / 2 + 5), V(0, intakeY, L.riserZ), V(x, intakeY, L.riserZ)] : [V(x, -3, L.riserZ)]), V(x, a.y, a.z), V(x, b.y, b.z), V(k * L.width * 0.2, b.y, b.z), V(k * L.width * 0.2, L.holes.y - (L.holes.y - primaryY) * 0.45, L.holes.z)] };
+    return { color: AIR_COLORS.baffle, pts: [...(intake.buildable ? [V(0, intakeY, d / 2 + 5), V(0, intakeY, L.riserZ), V(x, intakeY, L.riserZ)] : [V(x, -3, L.riserZ)]), V(x, a.y, a.z), V(x, b.y, b.z), V(k * L.width * 0.2, b.y, b.z), V(k * L.width * 0.2, L.holes.y - (L.holes.y - primaryY) * 0.45, L.holes.z)] };
   };
   const flowPaths = [
-    { color: 0x4f8cff, pts: [V(0, primaryY, d / 2 + 5), V(0, primaryY, d * 0.1), V(0, (primaryY + (frame ? frameL.y0 : baffleY)) / 2, d * 0.05)] },
-    ...(wash ? [{ color: 0x38bdf8, pts: [V(0, wash.hoodBottomY + 2, d / 2 - 1), V(0, wash.hoodBottomY, d / 2 + 0.5), V(0, primaryY + 2, d / 2 + 1), V(0, primaryY + 3, d * 0.15)] }] : []),
+    { color: AIR_COLORS.wood, pts: [V(0, primaryY, d / 2 + 5), V(0, primaryY, d * 0.1), V(0, (primaryY + (frame ? frameL.y0 : baffleY)) / 2, d * 0.05)] },
+    ...(wash ? [{ color: AIR_COLORS.glass, pts: [V(0, wash.hoodBottomY + 2, d / 2 - 1), V(0, wash.hoodBottomY, d / 2 + 0.5), V(0, primaryY + 2, d / 2 + 1), V(0, primaryY + 3, d * 0.15)] }] : []),
     // Шлях secondary починається на фасаді внизу — там, де повзун, — і лише
     // потім іде каналом назад до стояків. Без каналу починається на стояку.
     ...(frame ? [framePath(-1), framePath(1)] : [-riserGeom.x, riserGeom.x].map((x) => ({
-      color: 0x22c55e,
+      color: AIR_COLORS.baffle,
       pts: [...(intake.buildable ? [V(0, intakeY, d / 2 + 5), V(x, intakeY, riserGeom.z)] : []), V(x, riserGeom.y0 + 1, riserGeom.z), V(x, secTubeY, riserGeom.z), V(x, secTubeY, secTubeZ), V(0, secTubeY, secTubeZ), V(0, secTubeY - 3, secTubeZ)],
     }))),
     frame ? { color: 0xef7d32, pts: [V(0, frameL.y0 - 6, frontPassZ), V(0, backY, frontPassZ), ...(outlet === 'rear'

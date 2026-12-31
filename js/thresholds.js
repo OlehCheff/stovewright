@@ -29,7 +29,6 @@ export const PHI_BAND_MIN = 0.4;
 export const PHI_BAND_MAX = 0.5;
 export const PHI_RICH_WARN = 0.55;      // MIX_RICH (warn): Φ > 0.55, крім overnight
 export const PHI_LEAN_INFO = 0.35;      // MIX_LEAN (info): Φ < 0.35, крім start-up
-export const PHI_TARGET = 0.45;         // ціль «Авто в зону»
 
 // Стан Φ-датчика для (округленого до 2 знаків) Φ і режиму. Логіка дзеркалить
 // умови MIX_RICH / MIX_LEAN у PhysicsModel (ті самі константи й те саме

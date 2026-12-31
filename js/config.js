@@ -256,7 +256,7 @@ export const defaultConfig = {
   door: { type: 'strip', widthCm: 42, heightCm: 38, preferredWidthCm: 42, preferredHeightCm: 38, frameThicknessCm: 3, glassInsetCm: 2, glass: true, openAngleDeg: 70, hingeSide: 'left', isOpen: false },
   camera: { fov: 50, distance: 270, targetY: 60 },
   calibration: { enabled: false, damping: 0.75, globalScale: 1, modeScale: {}, samples: 0, updated: null, excludeStartUp: true, modelVersion: null },
-  room: { purpose: 'room', inputMode: 'volume', volumeM3: 60, areaM2: 30, ceilingM: 2.7 },
+  room: { purpose: 'room', inputMode: 'area', volumeM3: 60, areaM2: 22, ceilingM: 2.7 },
   colors: {
     steel: '#3a3d43', steelRoughness: 0.34, steelMetalness: 0.78,
     brick: '#cdbf9e', glass: '#8ca7be', floor: '#1c1e22',
@@ -660,7 +660,7 @@ export function flueAxisZ(cfg) {
 // ~20 % крізь трубу secondary при ~1.6 м/с у отворі (решта — primary і
 // air-wash, який у моделі теж рахується як вторинне повітря).
 // Старе правило (1 % обсягу, стеля 4 см²) давало 15×Ø3 мм = 1.06 см², тобто
-// 2.7 % площі ВСІХ входів повітря. Через це повзун secondary у Φ-тюнері рухав
+// 2.7 % площі ВСІХ входів повітря. Через це повзунок повітря бафля рухав
 // у моделі λ 2.01→2.46 — залізо з такими отворами цього дати не могло.
 export const SECONDARY_AREA_PER_LITER_CM2 = 0.082;
 // Свердла, якими це реально свердлять. Беремо НАЙМЕНШЕ, яким потрібна
@@ -1453,13 +1453,22 @@ export function decodeConfig(value) {
   try { return JSON.parse(decodeConfigText(value)); } catch { return null; }
 }
 
+// Повітря за режимом: шлях у конфігу -> положення повзунка. Рама з труби при розпалі: топка ще холодна, і повітря бафля лише студило б
+// дим, тож його засувку прикрито до найменшого (погоджена схема 2026-12-25, п. 7).
+export function modeAir(cfg) {
+  const p = OPERATION_PRESETS[cfg.operation.mode], shut = cfg.operation.mode === 'start-up' && isFrameBaffle(cfg);
+  return { 'primaryAir.openPct': p.primaryAirOpenPct, 'operation.secondaryAirPct': shut ? INTAKE_MIN_STOP_PCT : p.secondaryAirPct, 'airWash.intakePct': p.airWashIntakePct };
+}
+export function applyModeAir(cfg) {
+  for (const [path, v] of Object.entries(modeAir(cfg))) setByPath(cfg, path, v);
+  return cfg;
+}
+
 export function applyModePreset(cfg, modeName) {
   const p = OPERATION_PRESETS[modeName] || OPERATION_PRESETS.medium;
   cfg.operation.mode = OPERATION_PRESETS[modeName] ? modeName : 'medium';
-  cfg.primaryAir.openPct = p.primaryAirOpenPct;
-  cfg.operation.secondaryAirPct = p.secondaryAirPct;
+  applyModeAir(cfg);
   cfg.airWash.gapCm = p.airWashGapCm;
-  cfg.airWash.intakePct = p.airWashIntakePct;
   cfg.operation.flameIntensity = p.flameIntensity;
   return normalizeConfig(cfg);
 }

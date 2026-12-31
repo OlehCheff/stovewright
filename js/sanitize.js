@@ -6,6 +6,7 @@
 // це політика довіри до входу, а не модель печі; але схему й межі бере з config.js,
 // щоб не дублювати: кінцевий клемп чисел робить normalizeConfig.
 import { CONFIG_SCHEMA, CONFIG_ENUMS, COLOR_RE, OPERATION_MODES, defaultConfig, deepMerge, normalizeConfig, decodeConfigText } from './config.js';
+import { decodeLink } from './link.js';
 
 export const LIMITS = {
   maxBytes: 200 * 1024, // файл/декодований лінк; справжній конфіг ~3 КБ
@@ -14,6 +15,7 @@ export const LIMITS = {
   maxString: 64,        // довжина будь-якого рядка, що потрапляє в результат
 };
 // base64url росте в 4/3 раза: ліміт для сирого значення хешу.
+export const MAX_LINK_CHARS = 8192; // короткий запис: усі поля разом - близько 1 КБ
 export const MAX_SHARE_CHARS = Math.ceil(LIMITS.maxBytes * 4 / 3) + 8;
 
 // Схема БЕЗ калібрування: воно обробляється окремо (pickCalibration, лише з власного
@@ -124,6 +126,13 @@ export function parseShareValue(value) {
   let text;
   try { text = decodeConfigText(value); } catch { return { ok: false, reason: 'parse' }; }
   return parseConfigText(text, { calibration: 'drop' });
+}
+
+// Значення після '#s=' (короткий запис, js/link.js) -> те саме.
+export function parseLinkValue(value) {
+  if (typeof value !== 'string' || !value) return { ok: false, reason: 'parse' };
+  if (value.length > MAX_LINK_CHARS) return { ok: false, reason: 'tooLarge' };
+  try { return sanitizeConfig(decodeLink(value), { calibration: 'drop' }); } catch { return { ok: false, reason: 'parse' }; }
 }
 
 // Патч -> повний нормалізований конфіг. Калібрування НЕ береться з патча: лишається
