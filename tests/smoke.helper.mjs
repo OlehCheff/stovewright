@@ -38,7 +38,7 @@ export async function openBrowser({ before = null } = {}) {
   const [port, path] = readFileSync(portFile, 'utf8').split('\n'), ws = new WebSocket(`ws://127.0.0.1:${port}${path}`), waiting = new Map(), errors = [];
   await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
 
-  let last = 0;
+  let last = 0, swap = null;
   // Браузер може й сам закритися (збій, брак пам'яті): тоді кожна команда одразу дає помилку, а не чекає вічно.
   const closed = () => new Error('браузер закрився');
   const call = (method, params = {}, sessionId) => new Promise((yes, no) => { if (ws.readyState !== WebSocket.OPEN) { no(closed()); return; } const id = ++last; waiting.set(id, [yes, no]); ws.send(JSON.stringify({ id, method, params, sessionId })); });
@@ -46,6 +46,7 @@ export async function openBrowser({ before = null } = {}) {
   ws.onmessage = ({ data }) => {
     const { id, error, result, method, params: p } = JSON.parse(data);
     if (id) { const [yes, no] = waiting.get(id); waiting.delete(id); if (error) no(new Error(error.message)); else yes(result); return; }
+    if (method === 'Fetch.requestPaused') fromHere(p).catch(() => {}); // сторінку могли вже закрити
     if (method === 'Runtime.exceptionThrown') errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
     if (method === 'Runtime.consoleAPICalled' && p.type === 'error') errors.push(p.args.map((a) => a.value ?? a.description).join(' '));
     if (method === 'Log.entryAdded' && p.entry.level === 'error' && !/favicon/.test(p.entry.url)) errors.push(`${p.entry.text} ${p.entry.url || ''}`);
@@ -53,6 +54,10 @@ export async function openBrowser({ before = null } = {}) {
   const { targetInfos } = await call('Target.getTargets');
   const { sessionId } = await call('Target.attachToTarget', { targetId: targetInfos.find((x) => x.type === 'page').targetId, flatten: true });
   const send = (method, params) => call(method, params, sessionId);
+  const fromHere = async ({ requestId, request }) => {
+    const file = await fetch(request.url.replace(...swap)), body = globalThis.Buffer.from(await file.arrayBuffer()).toString('base64');
+    await send('Fetch.fulfillRequest', { requestId, responseCode: file.status, responseHeaders: [{ name: 'content-type', value: file.headers.get('content-type') ?? 'text/plain' }], body });
+  };
   await call('Browser.setDownloadBehavior', { behavior: 'deny' }); // на диск нічого не зберігаємо
   for (const domain of ['Page', 'Runtime', 'Log']) await send(`${domain}.enable`);
   if (before) await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${before})()` });
@@ -69,6 +74,8 @@ export async function openBrowser({ before = null } = {}) {
   };
   return {
     errors, run, until, send, sleep,
+    // Відтепер усе з адреси from браузер бере з to, а сторінка бачить from: для того, що працює лише на справжній адресі сайту.
+    pretend: (from, to) => { swap = [from, to]; return send('Fetch.enable', { patterns: [{ urlPattern: `${from}*` }] }); },
     size: (width, height, mobile = false) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile }),
     // Через порожню сторінку: інакше адреса, що відрізняється лише частиною після #, сторінку не перезавантажує.
     goto: async (url) => { await send('Page.navigate', { url: 'about:blank' }); await send('Page.navigate', { url }); await until('сайт завантажився', () => document.readyState === 'complete' && !/^—?$/.test(document.getElementById('m-kw')?.textContent ?? '')); },

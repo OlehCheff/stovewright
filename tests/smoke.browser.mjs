@@ -26,10 +26,12 @@ const before = () => {
   const later = window.setTimeout; window.waits = [];
   window.setTimeout = (f, ms, ...args) => { window.waits.push(ms); return later(f, ms <= 200 ? 0 : ms, ...args); };
   // Файли, друк і буфер обміну - у пам'ять, а не на диск і не в справжній буфер.
-  Object.assign(window, { files: [], printed: [], copied: [] });
+  Object.assign(window, { files: [], printed: [], copied: [], sent: [] });
   HTMLAnchorElement.prototype.click = function () { window.files.push({ name: this.download, text: this.href.startsWith('data:') ? this.href : fetch(this.href).then((r) => r.text()) }); };
   window.open = () => ({ document: { write: (html) => window.printed.push(html), close() {} } });
   Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s) => { window.copied.push(s); } } });
+  // Лічильник (pages/counter.js) програму не рахує: тут він бачить людину, але його запити йдуть у пам'ять, а не в справжню статистику.
+  Object.defineProperty(navigator, 'webdriver', { value: false }); navigator.sendBeacon = (to) => { window.sent.push(to); return true; };
   let no3d = null;
   try { no3d = sessionStorage.getItem('no3d'); } catch { /* порожня сторінка не має сховища */ }
   if (no3d) HTMLCanvasElement.prototype.getContext = () => null;
@@ -465,6 +467,22 @@ const steps = {
     await page.run(() => localStorage.clear()); await go(`${url}claude/?lang=en`); same(await seen(), `${STR.en.pageStory}|${STR.en.pageStory} · Stovewright|?lang=en`, 'надіслане посилання');
     same(await app(await page.run(() => document.querySelector('.buttons a').href)), 'en', 'мова застосунку з посилання');
     same(await page.run(() => [...document.querySelectorAll('.pages a')].map((a) => a.search).join()), '?lang=en,?lang=en,?lang=en', 'мова в посиланнях панелі'); await press('langToggle'); same(await app(await page.run(() => location.href)), 'uk', 'мова після F5'); await open();
+  },
+  // Рахує лише справжня адреса, тож сайт із цієї теки відкриваємо ще й під нею (pretend).
+  async 'лічильник знає про сторінку й DXF, а про піч ні'() {
+    const sent = () => page.run(() => window.sent.splice(0).map((to) => { const { origin, pathname, searchParams } = new URL(to); return [origin + pathname, ...[...searchParams].map((x) => x.join('='))].join(' '); }).join(' | '));
+    await open(); await choose('widthCm', '64'); await press('shareConfig'); await page.until('посилання', () => window.copied.length > 0);
+    await file('exportDxf'); if (local) same(await sent(), '', 'копія сайту в статистиці');
+    const home = 'https://stovewright.com/', stove = new URL(await page.run(() => window.copied[0])).hash; if (local) await page.pretend(home, url);
+    for (const lang of ['uk', 'en']) {
+      const query = lang === 'en' ? '?lang=en' : '', seen = async (path, title) => same(await sent(), `https://stovewright.goatcounter.com/count p=${path}${query} t=${title} s=${await page.run(() => screen.width)} r=`, 'відкриття в статистиці');
+      await open(home + query + stove); same(await value('widthCm'), '64', 'піч із посилання'); await seen('/', STR[lang].title);
+      ok((await file('exportDxf'))[1].length > 999, 'немає DXF'); same(await sent(), 'https://stovewright.goatcounter.com/count p=dxf t=Завантаження DXF e=true ns=true', 'DXF у статистиці');
+      for (const [path, key] of [['beginners/', 'pageBeginners'], ['claude/', 'pageStory'], ['disclaimer/', 'pageDisclaimer']]) {
+        await page.send('Page.navigate', { url: home + path + query }); await page.until(path, (p) => location.pathname === `/${p}` && document.readyState === 'complete', path); await seen(`/${path}`, `${STR[lang][key]} · Stovewright`);
+      }
+    }
+    await open();
   },
   // Ламає сторінку навмисно. Застереження перекладається першим, тож збій інших текстів його не ховає; решта сайту живе.
   async 'збій однієї частини не ховає решту'() {

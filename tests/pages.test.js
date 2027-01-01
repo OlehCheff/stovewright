@@ -1,8 +1,10 @@
 // Сторінки beginners/, claude/ і disclaimer/: слова затвердив власник, обидві мови мають ту саму будову, назви - ті самі, що в застосунку.
+// Лічильник (pages/counter.js): що саме йде назовні і коли він мовчить.
 // Лише цей файл: node tests/pages.test.js (друкує кожну перевірку). Усі разом: npm test. Вигляд і вибір мови перевіряє браузер.
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { ok, readApp, PAGE_FILES } from './helper.mjs';
+import { runInNewContext } from 'node:vm';
+import { JS_FILES, ok, readApp, PAGE_FILES } from './helper.mjs';
 import { LANG_KEY, SAFETY_TXT, STR } from '../js/i18n.js';
 
 const LABELS = ['pageBeginners', 'pageStory', 'pageDisclaimer'], LANGS = ['uk', 'en'];
@@ -14,13 +16,13 @@ const pages = PAGE_FILES.map((file, i) => {
 });
 
 // Відбитки текстів, які власник затвердив 2027-01-01. Не збігається - текст змінено: спершу покажи новий власникові, після «так» онови відбиток.
-const APPROVED = { pageBeginners: ['6f40d828fa9c', 'f7e57f7ac551'], pageStory: ['5b59de262dfb', '285172dd4163'], pageDisclaimer: ['2df878fb1877', 'f9e67a38b79c'] };
+const APPROVED = { pageBeginners: ['6f40d828fa9c', 'f7e57f7ac551'], pageStory: ['5b59de262dfb', '285172dd4163'], pageDisclaimer: ['90a002e70b47', 'e6d1f0c9b24f'] };
 const print = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12);
 const wrong = pages.flatMap((p) => LANGS.filter((l, i) => print(p.text[l]) !== APPROVED[p.label][i]).map((l) => `${p.file} ${l}: ${print(p.text[l])}`));
 ok(wrong.length === 0, 'Сторінки: тексти дослівно такі, як затвердив власник', wrong.join('; '));
 
 // Мова: лише своя, і в обох однакова будова.
-const tags = (html) => html.match(/<\/?\w+/g).join(''), known = new Set('Stovewright stovewright com Claude Perplexity ChatGPT Codex Anthropic Telegram YouTube GitHub jsDelivr SVG DXF FFP IP D'.split(' '));
+const tags = (html) => html.match(/<\/?\w+/g).join(''), known = new Set('Stovewright stovewright com Claude Perplexity ChatGPT Codex Anthropic Telegram YouTube GitHub jsDelivr SVG DXF FFP IP D cookie'.split(' '));
 ok(pages.every((p) => tags(p.part.uk) === tags(p.part.en)), 'Сторінки: українська й англійська мають ті самі абзаци, кроки й посилання');
 const foreign = pages.flatMap((p) => [...(p.text.uk.match(/[A-Za-z]+/g) || []).filter((w) => !known.has(w)), ...(p.text.en.match(/[А-Яа-яІіЇїЄєҐґʼ]+/g) || []), ...(p.text.uk.match(/\S*[ыэъё]\S*/gi) || [])]);
 ok(foreign.length === 0, 'Сторінки: без слів іншої мови', foreign.join());
@@ -42,8 +44,27 @@ const links = pages.flatMap((p) => [...p.html.matchAll(/(?:href|src)="([^"]+)"/g
 const dead = links.filter((x) => !outside.includes(x) && !x.to.startsWith('#')).filter(({ page, to }) => { const path = new URL(to, `file:///${page.file}`).pathname.slice(1); return !existsSync(new URL(`../${/(^|\/)$/.test(path) ? `${path}index.html` : path}`, import.meta.url)); }).map((x) => `${x.page.file}: ${x.to}`);
 ok(links.length > 30 && dead.length === 0, 'Сторінки: посилання на свої файли справні', dead.join());
 ok([...new Set(outside.map((x) => x.to))].sort().join() === 'https://github.com/OlehCheff/stovewright,https://t.me/stovewright,https://www.youtube.com/@Stovewright' && pages.every((p) => !/<(?:script|link|img|iframe)[^>]*"(?:https?:)?\/\//.test(p.html)), 'Сторінки: назовні ведуть лише Telegram, YouTube і GitHub');
-// «Ваші дані» названо повністю: застосунок бере стороннє лише з jsDelivr. З'явиться ще хтось (лічильник) - спершу допиши туди; абзац про лічильник власник уже затвердив.
-const hosts = [...new Set([...readApp('index.html').matchAll(/"https?:\/\/([^/"]+)/g)].map((m) => m[1]))].join();
-ok(hosts === 'cdn.jsdelivr.net' && LANGS.every((l) => /jsDelivr/.test(pages[2].text[l]) && !/cookie/.test(pages[2].text[l])), '«Ваші дані» називають усіх, звідки застосунок щось бере', hosts);
+// «Ваші дані» названо повністю: сайт звертається лише до jsDelivr (3D) і лічильника. З'явиться ще хтось - спершу допиши туди. w3.org - назва формату SVG, а не адреса.
+const hosts = [...new Set(['index.html', 'css/styles.css', 'pages/page.css', 'pages/page.js', 'pages/counter.js', ...JS_FILES].flatMap((f) => [...readApp(f).matchAll(/https?:\/\/([\w.-]+)/g)].map((m) => m[1])))].sort().join();
+ok(hosts === 'cdn.jsdelivr.net,stovewright.goatcounter.com,www.w3.org' && LANGS.every((l, i) => [/jsDelivr/, [/Лічильник показує/, /The counter shows/][i]].every((x) => x.test(pages[2].text[l]))), '«Ваші дані» називають усіх, до кого звертається сайт', hosts);
+
+// Лічильник виконується тут із підробленою сторінкою. Повертає все, що він надіслав; after - що людина зробила далі.
+const visit = ({ at = '', lang = 'uk', from = '', hidden = false, robot = false, beacon = true, after = [] } = {}) => {
+  const sent = [], heard = {}, on = (who) => (type, f, { once = false } = {}) => { heard[`${who} ${type}`] = { f, once }; };
+  const document = { title: 'Назва', referrer: from, visibilityState: hidden ? 'hidden' : 'visible', documentElement: { lang }, addEventListener: on('вкладка'), getElementById: (id) => ({ addEventListener: on(id) }) };
+  runInNewContext(readApp('pages/counter.js'), { document, location: new URL(at, 'https://stovewright.com/'), navigator: { webdriver: robot, ...(beacon && { sendBeacon: (to) => sent.push(to) }) }, screen: { width: 390, height: 844 }, URLSearchParams, addEventListener: on('сторінка') });
+  for (const what of ['сторінка load', ...after]) { const x = heard[what]; if (x?.once) delete heard[what]; x?.f(); }
+  return sent.map((to) => decodeURIComponent(to.replaceAll('+', ' ')).replace('https://stovewright.goatcounter.com/count?', '')).join(' | ');
+};
+const page = (p, r = '') => `p=${p}&t=Назва&s=390&r=${r}`, dxf = 'p=dxf&t=Завантаження DXF&e=true&ns=true';
+const counted = [
+  [visit(), page('/')], [visit({ at: '/?lang=en&fbclid=7#s=ПІЧ', lang: 'en' }), page('/?lang=en')], [visit({ at: '/beginners/#s=ПІЧ' }), page('/beginners/')],
+  [visit({ from: 'https://t.me/' }), page('/', 'https://t.me/')], [visit({ at: '/claude/', from: 'https://stovewright.com/disclaimer/' }), page('/claude/')],
+  [visit({ after: ['exportDxf click', 'exportDxf click'] }), [page('/'), dxf, dxf].join(' | ')],
+  [visit({ hidden: true }), ''], [visit({ hidden: true, after: ['вкладка visibilitychange', 'вкладка visibilitychange'] }), page('/')],
+  ...[{ at: 'http://localhost:8791/' }, { at: 'https://olehcheff.github.io/stovewright/' }, { robot: true }, { beacon: false }].map((how) => [visit({ ...how, after: ['exportDxf click'] }), '']),
+].filter(([got, want]) => got !== want).map(([got, want]) => `є «${got}», а має бути «${want}»`);
+ok(counted.length === 0, 'Лічильник: сторінка, мова, звідки, ширина екрана і DXF; піч, решта адреси, копія сайту й програма - ні', counted.join('; '));
+ok(['index.html', ...PAGE_FILES].every((f) => /<script defer src="\.\.?\/pages\/counter\.js"><\/script>/.test(readApp(f))), 'Лічильник під\'єднано до застосунку й трьох сторінок');
 // Мова: той самий запис у браузері, що в застосунку.
 ok(readApp('pages/page.js').includes(`LANG_KEY = '${LANG_KEY}'`) && pages.every((p) => /<head>[\s\S]*<script src="\.\.\/pages\/page\.js"><\/script>[\s\S]*<\/head>/.test(p.html)), 'Сторінки беруть мову, вибрану в застосунку');
