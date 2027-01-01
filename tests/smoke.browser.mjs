@@ -451,8 +451,10 @@ const steps = {
         same(await page.run(() => [...new Set([...document.querySelectorAll('body, main *')].flatMap((x) => [null, '::before'].map((part) => getComputedStyle(x, part))).map((s) => `${s.color} ${s.backgroundColor}`))].join()), 'rgb(0, 0, 0) rgba(0, 0, 0, 0)', `${name}: друк`);
         await page.send('Emulation.setEmulatedMedia', { media: '' });
       }
-      // Повна інструкція стоїть тут словами застосунку, і посилання відкриває саме її.
-      await page.size(375, 700, true); await page.run(() => { location.hash = '#safety'; location.reload(); });
+      // Повна інструкція стоїть на «Застереженні» словами застосунку, і посилання з «Новачкам» відкриває саме її. Натискає миша: click() вище перехоплено заради файлів.
+      await page.size(375, 700, true); await go(links[0][0]);
+      const [x, y] = await page.run(() => { const a = [...document.querySelectorAll('a[href*="#safety"]')].find((el) => el.checkVisibility()); a.scrollIntoView({ block: 'center' }); const r = a.getClientRects()[0]; return [r.x + r.width / 2, r.y + r.height / 2]; });
+      for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
       await page.until('інструкція з безпеки', (body) => { const x = document.getElementById('safety'); return x.offsetHeight > 700 && x.innerText.includes(body) && Math.abs(x.getBoundingClientRect().top) < 2; }, safetyData(lang).sections.at(-1).body);
       await page.size(...WINDOW);
       // Кнопка мови на сторінці міняє її і для застосунку.
