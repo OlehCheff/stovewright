@@ -1,7 +1,7 @@
 // 3D нової конструкції: порожнистий бафль і дверцята з труби. Усі розміри й положення - з js/config.js (baffleFrameLayout,
-// frameLiningLayout, tubeDoorLayout), власних формул тут немає: тест порівнює ці деталі з BOM.
-// THREE передає stove-builder.js, тож модуль сам three.js не вантажить. add(w, h, d, material) - коробка з тінню.
-import { baffleFrameLayout, tubeDoorLayout, hasDoorGlass } from './config.js';
+// tubeDoorLayout), власних формул тут немає: тест порівнює ці деталі з BOM. Стара конструкція - js/stove-plate.js.
+// THREE передає stove-builder.js (S), тож модуль сам three.js не вантажить. box(w, h, d, material) - коробка з тінню.
+import { tubeDoorLayout, hasDoorGlass } from './config.js';
 
 // Порожниста квадратна труба вздовж осі X, Y або Z: чотири стінки, щоб у розрізі було видно порожнину.
 function squareTube(THREE, box, len, T, wall, material, axis) {
@@ -15,9 +15,9 @@ function squareTube(THREE, box, len, T, wall, material, axis) {
   return g;
 }
 
-// Бафль: рама (труби, полички, тавр, отвори), вільні половинки з легкою цеглою; окремо - смуги на бокових стінках.
-export function buildFrameBaffle(THREE, box, cfg, { tubeM, stainlessM, plateM, brickM, holeM }) {
-  const L = baffleFrameLayout(cfg);
+// Бафль: рама (труби, полички, тавр, отвори), вільні половинки з легкою цеглою; окремо, замість кутників, - смуги на бокових
+// стінках: рама лежить на них вільно.
+export function buildFrameBaffle({ THREE, box, M: { innerSteelM: tubeM, stainlessM, steel: plateM, thermalM: brickM, holeM }, G: { frameL: L } }) {
   const baffle = new THREE.Group(); baffle.name = 'baffleFrame';
   // Деталь у системі рами: s - уздовж низу рами від задньої стінки, n - перпендикулярно вгору.
   const put = (parent, mesh, x, s, n, name) => {
@@ -62,24 +62,12 @@ export function buildFrameBaffle(THREE, box, cfg, { tubeM, stainlessM, plateM, b
   }
   const strips = new THREE.Group(); strips.name = 'baffleWallStrips';
   for (const k of [-1, 1]) put(strips, box(L.wallStrip.w, L.wallStrip.t, L.wallStrip.len, tubeM), k * L.wallStrip.x, L.wallStrip.s, L.wallStrip.n, 'baffleWallStrip');
-  return { baffle, strips, layout: L };
-}
-
-// Футерування під рамою (стояки стоять у задніх кутах, тож воно починається перед ними).
-export function buildLining(THREE, box, N, { brickM, thermalM }) {
-  const g = new THREE.Group(); g.name = 'firebrickLining';
-  const flat = (p, m, name) => { const b = box(p.w, p.t, p.d, m); b.position.set(p.x, p.y, p.z); b.name = name; g.add(b); };
-  const side = (p, m, name) => { for (const k of [-1, 1]) { const b = box(p.t, p.h, p.w, m); b.position.set(k * p.x, p.y, p.z); b.name = name; g.add(b); } };
-  const rear = (p, m, name) => { const b = box(p.w, p.h, p.t, m); b.position.set(p.x, p.y, p.z); b.name = name; g.add(b); };
-  flat(N.floorBrick, brickM, 'liningFloorBrick'); flat(N.lip, brickM, 'firebrickLip');
-  side(N.sideBrick, brickM, 'liningSideBrick'); rear(N.rearBrick, brickM, 'liningRearBrick');
-  if (N.floorIns) { flat(N.floorIns, thermalM, 'liningFloorIns'); side(N.sideIns, thermalM, 'liningSideIns'); rear(N.rearIns, thermalM, 'liningRearIns'); }
-  return g;
+  return { baffle, baffleAngles: strips };
 }
 
 // Дверцята з труби. pivot повертається навколо осі петель; body - те, що лишається на корпусі (петлі, скоба, ребро).
-export function buildTubeDoor(THREE, box, cfg, steelT, { darkM, steelM, glassM, handleM, gasketM }) {
-  const D = tubeDoorLayout(cfg, steelT), d = cfg.dimensions.depthCm, withGlass = hasDoorGlass(cfg);
+export function buildTubeDoor({ THREE, box, cfg, M: { darkM, steel: steelM, glassM, handleM, gasketM }, G: { d, steelT } }) {
+  const D = tubeDoorLayout(cfg, steelT), withGlass = hasDoorGlass(cfg);
   const side = cfg.door.hingeSide === 'right' ? -1 : 1; // +1: петлі ліворуч, ручка праворуч
   const pivot = new THREE.Group(); pivot.name = 'doorPivot';
   pivot.position.set(side * D.hinge.u, D.centerY, d / 2 + D.hinge.q);
@@ -122,5 +110,5 @@ export function buildTubeDoor(THREE, box, cfg, steelT, { darkM, steelM, glassM, 
   put(body, box(D.hook.lip, D.hook.w, D.hook.t, darkM), D.hook.u + D.hook.t - D.hook.lip / 2, D.hook.v, D.hook.qOut - D.hook.t / 2, 'doorCatchLip');
   // Ребро на ребрі над дверцятами: тримає передню стінку рівною між дверцятами й щілиною air-wash.
   put(body, box(D.rib.len, D.rib.t, D.rib.w, darkM), 0, D.rib.v, D.rib.w / 2, 'doorRib');
-  return { pivot, body, layout: D };
+  return { doorPivot: pivot, doorFixed: [body] };
 }

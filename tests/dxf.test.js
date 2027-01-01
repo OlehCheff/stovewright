@@ -1,6 +1,6 @@
 // Різ: файл DXF, розкладка деталей по листах, і чи каже REPORT §5 та §11 ті самі числа.
 // Лише цей файл: node tests/dxf.test.js (друкує кожну перевірку). Усі разом: npm test.
-import { ok, clone, round, PLATE_PRESETS, mk, stoveCases, stoveMatrix, readApp } from './helper.mjs';
+import { ok, clone, round, PLATE_PRESETS, mk, stoveCases, stoveMatrix, readApp, CODE_3D, CODE_BOM } from './helper.mjs';
 import {
   defaultConfig, OPERATION_MODES, normalizeConfig, doorOpening, rearOutletLayout, shellLipCm, cleanoutPortLayout, primaryOvalLayout, airWashLayout,
   intakeSlideLayout, bottomIntakeGeometry, applyModelPreset, validateConfig, applyModePreset,
@@ -467,12 +467,12 @@ ok(badIn.sheets.length === 1 && badIn.totals.placedParts === 1 && badIn.sheets[0
 }
 // Єдине джерело координат: 3D і BOM беруть їх з config.js.
 {
-  const sbSrc = readApp('js/stove-builder.js'), clSrc = readApp('js/cutlayout.js'), bomSrc = readApp('js/bom.js');
+  const clSrc = readApp('js/cutlayout.js');
   const cfgD = designInternals(normalizeConfig(clone(defaultConfig))), sc = cfgD.materials.steelThicknessMm / 10;
   const clamp01 = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const po = primaryOvalLayout(cfgD, sc), dO = doorOpening(cfgD, sc);
   ok(cleanoutPortLayout(cfgD, sc).rCm === 3.4 && po.yCm === clamp01(dO.openingBottom * 0.45, sc * 3, 20) && po.xCm === dO.openingW * 0.2, 'config.js: primaryOvalLayout дає ті самі значення, що були в 3D');
-  ok(/cleanoutPortLayout\(cfg, steelT\)/.test(sbSrc) && /primaryOvalLayout\(cfg, steelT\)/.test(sbSrc) && /cleanoutPortLayout\(cfg, steelCm\)/.test(bomSrc) && /primaryOvalLayout\(cfg, steelCm\)/.test(bomSrc), 'stove-builder.js і bom.js беруть координати люка чистки й овалів primary з config.js');
+  ok(/cleanoutPortLayout\(cfg, steelT\)/.test(CODE_3D) && /primaryOvalLayout\(cfg, steelT\)/.test(CODE_3D) && /cleanoutPortLayout\(cfg, steelCm\)/.test(CODE_BOM) && /primaryOvalLayout\(cfg, steelCm\)/.test(CODE_BOM), '3D і список деталей беруть координати люка чистки й овалів primary з config.js');
   ok(!/\b(Date|document|window|localStorage)\b|Math\.random/.test(clSrc.replace(/\/\/.*$/gm, '')) && !/^import /m.test(clSrc), 'js/cutlayout.js: чистий модуль без DOM, часу, випадковості й імпортів');
 }
 // CSV: перший стовпчик «№» = номер рядка BOM = мітка в DXF.

@@ -73,8 +73,12 @@ export const readApp = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 
 export const JS_FILES = readdirSync(new URL('../js/', import.meta.url), { recursive: true }).map((f) => `js/${f.replaceAll('\\', '/')}`).filter((f) => f.endsWith('.js'));
 export const UI_FILES = JS_FILES.filter((f) => f === 'js/app.js' || f.startsWith('js/ui/'));
 export const UI = UI_FILES.map(readApp).join('\n');
+// Код 3D разом (js/stove-*.js) і код списку деталей разом (js/bom*.js).
+export const CODE_3D = JS_FILES.filter((f) => f.startsWith('js/stove-')).map(readApp).join('\n');
+export const CODE_BOM = JS_FILES.filter((f) => f.startsWith('js/bom')).map(readApp).join('\n');
 
-// ---- 3D без three.js: stove-builder.js виконується з мінімальною підміною THREE, яка лише зберігає розміри геометрії й положення мешів ----
+// ---- 3D без three.js: stove-builder.js виконується з мінімальною підміною THREE, яка лише зберігає розміри геометрії й положення мешів.
+// Решта stove-*.js беруть THREE від нього, тож їх підміняти не треба ----
 export const threeStub = once(async () => {
   class V { constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); } set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } setScalar(v) { return this.set(v, v, v); } clone() { return new V(this.x, this.y, this.z); } normalize() { return this; } }
   class Obj { constructor() { this.position = new V(); this.rotation = new V(); this.scale = new V(1, 1, 1); this.children = []; this.userData = {}; this.name = ''; this.visible = true; } add(...o) { this.children.push(...o); return this; } clone() { const c = new this.constructor(this.geometry, this.material); c.position.set(this.position.x, this.position.y, this.position.z); c.rotation.set(this.rotation.x, this.rotation.y, this.rotation.z); c.name = this.name; c.children = this.children.map((k) => k.clone()); return c; } traverse(f) { f(this); this.children.forEach((c) => c.traverse(f)); } }
@@ -86,8 +90,7 @@ export const threeStub = once(async () => {
   globalThis.__THREE_STUB__ = { Group: class extends Obj {}, Mesh, MeshStandardMaterial: Mat, MeshBasicMaterial: Mat, BoxGeometry: Box, CylinderGeometry: class extends Geo {}, SphereGeometry: class extends Geo {}, TorusGeometry: class extends Geo {}, ArrowHelper: Arrow, Vector3: V, DoubleSide: 2, MathUtils: { degToRad: (v) => v * Math.PI / 180 } };
   const stubbed = readFileSync(new URL('../js/stove-builder.js', import.meta.url), 'utf8')
     .replace("import * as THREE from 'three';", 'const THREE = globalThis.__THREE_STUB__;')
-    .replace("'./config.js'", `'${new URL('../js/config.js', import.meta.url).href}'`)
-    .replace("'./stove-frame.js'", `'${new URL('../js/stove-frame.js', import.meta.url).href}'`);
+    .replace(/ from '\.\/([^']+)'/g, (_, f) => ` from '${new URL(`../js/${f}`, import.meta.url).href}'`);
   const { buildStove, AIR_COLORS } = await import(`data:text/javascript,${encodeURIComponent(stubbed)}`);
   return { buildStove, AIR_COLORS, Box, Arrow };
 });

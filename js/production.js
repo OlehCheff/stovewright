@@ -4,6 +4,7 @@
 // (buildWeldPlan/buildFitPlan) і креслення (buildDrawingSVG).
 
 export const round = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
+export const mm3 = (cm) => round(cm * 10, 3); // координати отворів у DXF: мм до тисячної
 export const ceilTo = (v, step) => Math.ceil(v / step - 1e-9) * step;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

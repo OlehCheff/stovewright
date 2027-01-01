@@ -1,6 +1,6 @@
 // Повітря на скло (air-wash) і повітря до дров: 3D, специфікація й різ беруть ті самі розміри, заслінки ходять, козирок нічого не чіпляє.
 // Лише цей файл: node tests/airwash.test.js (друкує кожну перевірку). Усі разом: npm test.
-import { ok, clone, round, PLATE_PRESETS, stoveCases, stoveMatrix, gateStoves, readApp, threeStub, find, boxes, steel3d } from './helper.mjs';
+import { ok, clone, round, PLATE_PRESETS, stoveCases, stoveMatrix, gateStoves, readApp, CODE_3D, CODE_BOM, threeStub, find, boxes, steel3d } from './helper.mjs';
 import { PhysicsModel } from '../js/physics-model.js';
 import {
   STORAGE_KEY, MODEL_PRESETS, defaultConfig, OPERATION_MODES, normalizeConfig, doorOpening, hasDoorGlass, doorGlassSize, shellLipCm, AIR_WASH_SLOT_H_CM,
@@ -82,8 +82,7 @@ for (const [label, cfg] of gateCfgs) {
 }
 ok(badV.length === 0, `3D = BOM для перероблених вузлів у ${gateCfgs.length} конфігах: заслінка primary й напрямні, стояки, air-wash (козирок Г-подібний без губи: розгортка з одним згином, боковинки всередині профілю, заслінка, вісь; профіль сталий)`, JSON.stringify(badV.slice(0, 4)));
 ok(badF.length === 0, `Air-wash: заслінка в усьому ході 0…≈39° не зачіпає полицю, стінку, передню панель і боковинки козирка, на максимумі торкається стінки; у default і WS козирок під кришкою`, JSON.stringify(badF.slice(0, 4)));
-const sbSrc2 = readApp('js/stove-builder.js'), bomSrc2 = readApp('js/bom.js');
-ok(['primaryOvalLayout', 'secondaryRiserLayout', 'airWashLayout', 'rearShieldLayout', 'stripDoorLayout', 'plateLiningLayout', 'flueBellLayout', 'gasPathLayout'].every((f) => new RegExp(`${f}\\(cfg`).test(sbSrc2) && new RegExp(`${f}\\(cfg`).test(bomSrc2)),
+ok(['primaryOvalLayout', 'secondaryRiserLayout', 'airWashLayout', 'rearShieldLayout', 'stripDoorLayout', 'plateLiningLayout', 'flueBellLayout', 'gasPathLayout'].every((f) => new RegExp(`${f}\\(cfg`).test(CODE_3D) && new RegExp(`${f}\\(cfg`).test(CODE_BOM)),
   '3D і BOM викликають ті самі функції config.js: заслінка, стояки, air-wash, екран, дверцята зі штаб, футерування, внутрішня труба, димова полиця');
 
 // Овали primary в 3D: висота = ovalH (масштаб циліндра діє до повороту), і отвір не виступає перед передньою панеллю крізь закриту заслінку.

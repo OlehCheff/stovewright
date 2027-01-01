@@ -1,6 +1,6 @@
 // Екран: тексти двома мовами, підписи, одиниці, доступність, будова сторінки. Що робить кожна кнопка, перевіряє браузер (npm run smoke).
 // Лише цей файл: node tests/ui.test.js (друкує кожну перевірку). Усі разом: npm test.
-import { ok, clone, base, uiCell, readApp, JS_FILES, UI_FILES, UI, threeStub } from './helper.mjs';
+import { ok, clone, base, uiCell, readApp, JS_FILES, UI_FILES, UI, CODE_BOM, threeStub } from './helper.mjs';
 import { PhysicsModel, compareOutlets } from '../js/physics-model.js';
 import {
   OPERATION_PRESETS, MODEL_PRESETS, defaultConfig, OPERATION_MODES, CONFIG_SCHEMA, normalizeConfig, INTAKE_MIN_STOP_PCT, applyModelPreset,
@@ -689,9 +689,9 @@ function names0() { return Object.keys(MODEL_PRESETS); }
   {
     const zones = MODEL_TEMPS.filter((r) => r.zone).map((r) => [r.zone.mesh, r.metric, r.zone.lo, r.zone.hi]);
     ok(JSON.stringify(zones) === JSON.stringify([['zoneFirebox', 'combustionTempC', 420, 1100], ['zoneAfterburn', 'baffleExitTempC', 160, 900], ['zoneChimney', 'modeledFlueTempC', 120, 650]]), 'кольори й шкали 3D-зон не змінено (топка: T допалювання 420–1100; над бафлем: 160–900; димохід: T за теплообмінником 120–650)', JSON.stringify(zones));
-    const sb = readApp('js/stove-builder.js');
-    ok(zones.every(([mesh]) => sb.includes(`name = '${mesh}'`)) && UI.split('heatColor(').length === 3 && UI.includes('for (const { metric, zone } of MODEL_TEMPS) if (zone) refs[zone.mesh].material.color.copy(heatColor(metrics[metric], zone.lo, zone.hi));'),
-      'меші 3D-зон фарбуються за реєстром (метрика й шкала) й існують у stove-builder.js');
+    const { refs } = (await threeStub()).buildStove(base);
+    ok(zones.every(([mesh]) => refs[mesh]?.name === mesh && refs.thermalZones.children.includes(refs[mesh])) && UI.split('heatColor(').length === 3 && UI.includes('for (const { metric, zone } of MODEL_TEMPS) if (zone) refs[zone.mesh].material.color.copy(heatColor(metrics[metric], zone.lo, zone.hi));'),
+      'меші 3D-зон фарбуються за реєстром (метрика й шкала) і є в побудованій печі');
     ok(/<div class="hint" id="thermalZonesHint" data-i18n="thermalZonesHint" hidden>/.test(htmlL) && htmlL.indexOf('id="thermalZonesHint"') > htmlL.indexOf('id="showThermal"') && htmlL.indexOf('id="thermalZonesHint"') < htmlL.indexOf('id="showShields"'),
       'легенда 3D-зон стоїть під чекбоксом «Температурні зони», прихована за замовчуванням (що він її показує, перевіряє браузер)');
     ok(/#physics \.kpi \.calc-note\{grid-column:1 \/ -1\}/.test(readApp('css/styles.css')) && /\.calc-note\{[^}]*font-style:italic/.test(readApp('css/styles.css')), 'CSS: підказка calcNote тиха (дрібний курсив) і займає всю ширину сітки KPI');
@@ -733,7 +733,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     // Тур: GLTF/STL не «для виробництва».
     ok(![...TR.uk, ...TR.en].some((s) => /для виробництва, JSON|for manufacturing/.test(s)) && /нотатки безпеки/.test(TR.uk[4]) && /no safety note/.test(TR.en[4]) && readApp('index.html').includes(TR.uk[4]), 'тур не обіцяє придатність GLTF/STL до виробництва; index.html збігається з TOUR.uk');
     // BOM: ухил - практична рекомендація, а не «≥2%».
-    ok(!/≥2%/.test(readApp('js/bom.js')) && (readApp('js/bom.js').match(/практична рекомендація/g) || []).length === 2, 'BOM: нотатки про ухил труби - практична рекомендація, без «≥2%»');
+    ok(!/≥2%/.test(CODE_BOM) && (CODE_BOM.match(/практична рекомендація/g) || []).length === 2, 'BOM: нотатки про ухил труби - практична рекомендація, без «≥2%»');
     // Температури посадок креслення названо припущенням.
     const fitS = { lengthMm: 1, tempC: 800, growthMm: 1, gapMm: 1, cutMm: 1, floatMm: 1, holeMm: 1 };
     ok(['baffle', 'tube', 'brick'].every((k) => /припущення/.test(PT.uk.fit[k](fitS)) && /assum/.test(PT.en.fit[k](fitS))), 'PROD_TXT.fit (бафль, труба, шамот): температура підписана як припущення (uk, en)');
