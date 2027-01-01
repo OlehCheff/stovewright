@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Stovewright: перенесення</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#0f1115;color:#e8ebf1;font:17px/1.5 Inter,system-ui,Arial,sans-serif}
+main{max-width:520px;margin:0 auto;padding:32px 20px}
+h1{font-size:24px;margin:0 0 12px}
+li{margin:6px 0}
+button,a.button{display:block;box-sizing:border-box;width:100%;margin:14px 0;padding:14px;border:0;border-radius:10px;background:#2563eb;color:#fff;font:inherit;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
+a.second{background:#2a2f3a}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Перенесення на нову адресу</h1>
+<div id="text" aria-live="polite"><p>Зачекай…</p></div>
+<button id="go" hidden>Перенести</button>
+<a id="open" class="button" href="../" hidden>Відкрити сайт</a>
+<a id="old" class="button second" hidden>Відкрити піч зі старої адреси</a>
+</main>
+<script type="module">
+import { readPacket, receive, report } from './move.js';
+const byId = (id) => document.getElementById(id);
+const say = (lead, items = []) => {
+  const p = document.createElement('p'), ul = document.createElement('ul'); p.textContent = lead;
+  ul.append(...items.map((x) => { const li = document.createElement('li'); li.textContent = x; return li; }));
+  byId('text').replaceChildren(p, ...(items.length ? [ul] : []));
+};
+const packet = readPacket(location.hash);
+if (packet) {
+  say('Зі старої адреси прийшло:', [packet.stove && 'остання відкрита піч', packet.compare && 'піч для порівняння', packet.tests.length && `записи журналу випробувань: ${packet.tests.length}`].filter(Boolean));
+  byId('go').hidden = false;
+} else { say('Тут нічого переносити.'); byId('open').hidden = false; }
+byId('go').addEventListener('click', () => {
+  let done;
+  try { done = receive(packet, localStorage); } catch { say('Браузер не дав зберегти дані. За старою адресою все лишилося. Вимкни приватний режим і спробуй ще раз.'); return; }
+  history.replaceState(null, '', location.pathname);
+  say('Готово.', report(done, packet));
+  byId('go').hidden = true; byId('open').hidden = false;
+  if (done.link) { byId('old').href = `../#s=${done.link}`; byId('old').hidden = false; }
+});
+addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>

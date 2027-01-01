@@ -24,7 +24,7 @@ const PAGE_GLOBALS = Object.fromEntries(['WebSocket', 'DataTransfer', 'File', 'K
 export default [
   { ignores: ['node_modules/**', '**/*.min.js'] },
   {
-    files: ['js/**/*.js'],
+    files: ['js/**/*.js', 'move/*.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: BROWSER_GLOBALS },
     rules: {
       'no-undef': 'error',

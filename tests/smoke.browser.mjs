@@ -423,6 +423,16 @@ const steps = {
     await choose('widthCm', '60'); await choose('operationMode', 'high'); ok(parseFloat(await words('m-kw')) > 0, 'немає потужності'); ok((await file('exportBom'))[1].length > 999, 'немає CSV');
     await press('printPdf'); ok(await page.run(() => window.printed.length === 1 && !window.printed[0].includes('<img')), 'немає друку без картинки'); await open();
   },
+  // Сторінка move/: показує, що прийшло, записує лише після кнопки, і сайт відкриває саме ту піч і журнал.
+  async 'перенесення зі старої адреси'() {
+    await reset(); await choose('widthCm', '64'); const stove = await saved(STORAGE_KEY), log = JSON.stringify([{ ts: 1, mode: 'medium', species: 'oak', moisturePct: 15, predictedKw: 5, measuredKw: 5, deviationPct: 0 }]);
+    const packet = globalThis.Buffer.from(JSON.stringify({ [STORAGE_KEY]: stove, [JOURNAL_KEY]: log })).toString('base64url');
+    await page.run(() => localStorage.clear()); await page.send('Page.navigate', { url: `${url}move/#1.${packet}` });
+    await page.until('сторінка перенесення', () => location.pathname.endsWith('/move/') && !!document.getElementById('go') && !document.getElementById('go').hidden);
+    same(await saved(STORAGE_KEY), null, 'записано до кнопки'); await page.run(() => document.getElementById('go').click());
+    same(await page.run(() => document.querySelectorAll('#text li').length + location.hash), '2', 'рядків звіту'); same(await saved(STORAGE_KEY), stove, 'піч'); same(await saved(JOURNAL_KEY), log, 'журнал');
+    await page.send('Page.navigate', { url: await page.run(() => document.getElementById('open').href) }); await page.until('сайт', () => document.getElementById('widthCm')?.value === '64' && document.querySelectorAll('#testLog b').length === 1); await open();
+  },
   // Ламає сторінку навмисно. Застереження перекладається першим, тож збій інших текстів його не ховає; решта сайту живе.
   async 'збій однієї частини не ховає решту'() {
     await open(); await page.run(() => { document.getElementById('tourList').remove(); window.press('langToggle'); });

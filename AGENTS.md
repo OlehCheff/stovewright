@@ -53,6 +53,8 @@ SMOKE_URL=https://olehcheff.github.io/stovewright/ npm run smoke    # опубл
   `rod`, `put`; `three` підключає лише `stove-builder.js`. Список деталей: `buildBOM` (`js/bom.js`) і рядки вузлів у `bom-plate.js`, `bom-frame.js`, `bom-air.js`.
 - Нова деталь: розмір у `js/config.js` (нова конструкція — `frame-geometry.js`), меш у `stove-*.js` свого вузла, рядок у його `bom*.js`. Англійська
   назва — у `NAME_EN` (`bom.js`); якщо деталь є на кресленні — ще й `drawing.js`.
+- `move/` — сторінка, що приймає збережене в браузері зі старої адреси; надсилає його сторінка `move/` у сховищі `olehcheff.github.io`.
+  Перелік ключів `localStorage` є в обох: новий ключ туди не дописувати, на старій адресі його не буває.
 - Новий файл `js/` дописати до `modulepreload` в `index.html` (тест): інакше браузер вантажив би його окремою чергою.
 
 ## Правила змін
