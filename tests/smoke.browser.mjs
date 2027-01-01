@@ -2,7 +2,7 @@
 // помилки в консолі та «NaN» на екрані. Пакетів не потребує, лише Chrome або Edge. Без браузера: удома SKIPPED, на сервері (CI) - помилка.
 //   npm run smoke                                                    сайт із цієї теки
 //   npm run smoke -- "журнал|файл"                                   лише кроки, у назві яких є ці слова
-//   SMOKE_URL=https://olehcheff.github.io/stovewright/ npm run smoke    опублікований сайт
+//   SMOKE_URL=https://stovewright.com/ npm run smoke    опублікований сайт
 //   SMOKE_SOFT=1 npm run smoke                                       без відеокарти, як на сервері GitHub (повільніше)
 import { fileURLToPath } from 'node:url';
 import { esc } from '../js/html.js';
