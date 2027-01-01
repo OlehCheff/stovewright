@@ -28,7 +28,7 @@ export function setLang(l) {
 
 export const STR = {
   uk: {
-    title: 'Stovewright',
+    title: 'Stovewright', slogan: 'Розрахуй. Виріж. Звари.',
     subtitle: '1 од. = 1 см · внутрішня геометрія підбирається автоматично під макс. ККД · мінімум 30 см',
     sheetHide: 'Сховати панель', sheetShow: 'Показати панель', moreActions: 'Ще дії',
     tourBtn: 'Тур', tourTitle: 'Тур по Stovewright', tourClose: 'Зрозуміло',
@@ -167,7 +167,7 @@ export const STR = {
     bomFitIssues: '⚠ Посадок, що потребують виправлення: ${count} (див. креслення SVG).',
   },
   en: {
-    title: 'Stovewright',
+    title: 'Stovewright', slogan: 'Draw it. Cut it. Weld it.',
     subtitle: '1 unit = 1 cm · internals auto-designed for max efficiency · minimum 30 cm',
     sheetHide: 'Hide panel', sheetShow: 'Show panel', moreActions: 'More actions',
     tourBtn: 'Tour', tourTitle: 'Stovewright tour', tourClose: 'Got it',

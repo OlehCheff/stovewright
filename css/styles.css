@@ -25,6 +25,9 @@ body{font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var
   padding:14px 14px 18px;overflow-y:auto;box-shadow:0 12px 40px rgba(0,0,0,.5);
 }
 #panel h1{font-size:17px;letter-spacing:.2px}
+/* Слоган у рядку з назвою: перший екран не стає вищим. */
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+.brand p{font-size:12.5px;color:var(--muted)}
 #panel .sub{font-size:12px;color:var(--muted);margin:4px 0 10px}
 #panel details{border:1px solid var(--line);border-radius:10px;margin:8px 0;overflow:hidden}
 #panel summary{cursor:pointer;padding:9px 11px;font-size:13px;font-weight:700;background:#171b22;list-style:none}

@@ -493,6 +493,7 @@ const MODES_ALL = ['start-up', 'low', 'medium', 'high', 'overnight'];
       if (u === undefined || String(u).trim() !== m[2].trim()) mism.push(m[1]);
     }
     ok(mism.length === 0, 'index.html: fallback-текст кожного data-i18n збігається зі словником uk', JSON.stringify(mism));
+    ok(htmlSrc2.includes(`<meta name="description" content="${STR.uk.slogan} `) && readApp('README.md').includes(`\n**${STR.uk.slogan}**\n`), 'слоган той самий біля назви, в описі сторінки й у README');
   }
 
   // (11)/(13) Документація.
