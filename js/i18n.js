@@ -4,7 +4,7 @@ import { INTAKE_MIN_STOP_PCT } from './config.js';
 // Формула «розрахункове значення, у реальності коливається (вологість дров, тяга, погода)» — ЄДИНЕ джерело всіх позначок
 // «розрахунок» (фаза 3, кластер L): підказка calcNote (під KPI поруч із ККД, під температурами в блоці Expert, під
 // таблицею порівняння й друку) і текст CREOSOTE_RISK беруть її звідси. Без цифр (числа в текстах — лише з порогів).
-// Вологість у моделі є, але T виходу газів із нею навіть росте (REPORT §10): тому текст каже лише «у реальності коливається»
+// Вологість у моделі є, але T виходу газів із нею не падає (REPORT §10): тому текст каже лише «у реальності коливається»
 // і не обіцяє, що модель відтворює вплив вологості, тяги чи погоди на креозот.
 const CALC_PHRASE = {
   uk: 'розрахункове значення, у реальності коливається (вологість дров, тяга, погода)',
@@ -85,7 +85,7 @@ export const STR = {
     flueTemp: 'T димоходу — ваш вимір, у модель не входить', stoveTemp: 'T верху печі — ваш вимір, у модель не входить', glassTemp: 'T скла — ваш вимір, у модель не входить',
     tbYourReadings: 'Ваші виміри (не в моделі)', tbExampleReadings: 'Початкові значення (приклад, не ваші виміри)', tbShortFlue: 'димохід', tbShortTop: 'верх', tbShortGlass: 'скло',
     smokeOpacity: 'Видимість диму (3D)', smokeShort: 'дим',
-     saveTest: 'Зберегти тест', modelBurnHours: 'модельний час горіння', moistureHint: 'Вологість дров — параметр усієї моделі, не лише тестового горіння: вона змінює ККД, потужність, температуру допалювання, час горіння і попередження в усіх показниках. Модель не переносить вологість на ризик креозоту: у реальності вологі дрова креозоту додають.', testSaveBlocked: 'Тест не збережено: віддача перевищує енергію палива - перевірте ввід.', predicted: 'Прогноз', measured: 'Виміряно', error: 'Відхилення від моделі', fuelInput: 'Хімічна потужність палива', needUsefulHeat: 'Введіть корисне тепло для незалежного вимірювання',
+     saveTest: 'Зберегти тест', modelBurnHours: 'модельний час горіння', moistureHint: 'Вологість дров — параметр усієї моделі, не лише тестового горіння: вона змінює ККД, потужність, температуру допалювання, час горіння і попередження в усіх показниках. Це вода в усій масі дров. Багато вологомірів рахують від сухої маси: їхні 25 % — це 20 % тут. Модель не переносить вологість на ризик креозоту: у реальності вологі дрова креозоту додають.', testSaveBlocked: 'Тест не збережено: віддача перевищує енергію палива - перевірте ввід.', predicted: 'Прогноз', measured: 'Виміряно', error: 'Відхилення від моделі', fuelInput: 'Хімічна потужність палива', needUsefulHeat: 'Введіть корисне тепло для незалежного вимірювання',
      exportCsv: 'Журнал CSV ⤓', clearLog: 'Очистити журнал', noTestsYet: 'Журнал тестів порожній.',
      exportBom: 'Деталі CSV ⤓', exportDrawing: 'Креслення SVG ⤓', exportDxf: 'Розкладка DXF ⤓',
      bomSteel: 'Сталь', bomArea: 'Площа деталей (метал)', bomBrick: 'Шамот', bomTotal: 'Загальна маса',
@@ -221,7 +221,7 @@ export const STR = {
     flueTemp: 'Flue temp. — your reading, not used by the model', stoveTemp: 'Stove-top temp. — your reading, not used by the model', glassTemp: 'Glass temp. — your reading, not used by the model',
     tbYourReadings: 'Your readings (not in the model)', tbExampleReadings: 'Default values (an example, not your readings)', tbShortFlue: 'flue', tbShortTop: 'top', tbShortGlass: 'glass',
     smokeOpacity: 'Smoke visibility (3D)', smokeShort: 'smoke',
-     saveTest: 'Save test', modelBurnHours: 'model burn time', moistureHint: 'Wood moisture is a whole-model parameter, not only for Test Burn: it changes efficiency, output, afterburn temperature, burn time and warnings in all readouts. The model does not factor moisture into creosote risk: in reality, wet wood produces more creosote.', testSaveBlocked: 'Test not saved: output exceeds fuel energy - check the input.', predicted: 'Predicted', measured: 'Measured', error: 'Model deviation', fuelInput: 'Fuel input power', needUsefulHeat: 'Enter useful heat for an independent measurement',
+     saveTest: 'Save test', modelBurnHours: 'model burn time', moistureHint: 'Wood moisture is a whole-model parameter, not only for Test Burn: it changes efficiency, output, afterburn temperature, burn time and warnings in all readouts. It is the water in the total mass of the wood. Many moisture meters count from the dry mass: their 25 % is 20 % here. The model does not factor moisture into creosote risk: in reality, wet wood produces more creosote.', testSaveBlocked: 'Test not saved: output exceeds fuel energy - check the input.', predicted: 'Predicted', measured: 'Measured', error: 'Model deviation', fuelInput: 'Fuel input power', needUsefulHeat: 'Enter useful heat for an independent measurement',
      exportCsv: 'Log CSV ⤓', clearLog: 'Clear log', noTestsYet: 'Test log is empty.',
      exportBom: 'BOM CSV ⤓', exportDrawing: 'Drawing SVG ⤓', exportDxf: 'Cutting layout DXF ⤓',
      bomSteel: 'Steel', bomArea: 'Part area (metal)', bomBrick: 'Firebrick', bomTotal: 'Total mass',
@@ -573,7 +573,7 @@ export const VALIDATION_TXT = {
     CONNECTOR_LONG: (v) => `Горизонтальний патрубок ${v.length} см довший за практичну рекомендацію ~${CONNECTOR_MAX_CM} см: гірша тяга, більше сажі. Відступи до горючого — за чинними пожежними та будівельними нормами.`,
     REAR_SHIELD_CUT: (v) => `Задній екран обрізано під комір на висоті ${v.y} см — тут одностінна труба без екрана, витримайте відступ до стіни.`,
     BOTTOM_INTAKE_NO_ROOM: (v) => `Нижній вхід повітря бафля: ніжки ${v.legs} см — під днищем немає місця для каналу (потрібно ≥${v.need} см просвіту). Підніміть ніжки або вимкніть опцію.`,
-    BOTTOM_INTAKE_CHOKED: (v) => v.square ? `Повітря бафля: канал ${v.area} см² вужчий за отвори ${v.need} см², тож витрату задає канал, а не повзун. Для такої великої топки труба рами замала: зменште корпус або виберіть бафль-пластину.` : `Нижній вхід повітря бафля: вузьке місце каналу ${v.area} см² менше за отвори ${v.need} см² — витрату задає канал, а не повзун. Підніміть ніжки (вищий профіль) або зменшіть отвори.`,
+    BOTTOM_INTAKE_CHOKED: (v) => v.square ? `Повітря бафля: канал ${v.area} см² вужчий за отвори ${v.need} см², тож витрату задає канал, а не повзун. Для такої великої топки труба рами замала: зменште корпус або виберіть бафль-пластину.` : `Нижній вхід повітря бафля: вузьке місце каналу ${v.area} см² менше за отвори ${v.need} см² — витрату задає канал, а не повзун. Підніміть ніжки (вищий профіль) або зменште отвори.`,
   },
   en: {
     DOOR_TOO_WIDE: (v) => `Door ${v.doorW} cm > available ${v.usableW.toFixed(1)} cm.`,

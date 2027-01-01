@@ -82,8 +82,8 @@ import * as TH from '../js/thresholds.js';
   ok(ri > 0 && /практичну рекомендацію/.test(reportSrc.slice(ri, ri + 500)) && !/норма печі/.test(reportSrc), 'REPORT: CONNECTOR_LONG описано як практичну рекомендацію, а не норму');
   ok(/не посилатися на назви конкретних нормативних документів безпеки монтажу/i.test(readApp('AGENTS.md')), 'AGENTS.md: загальне правило «без назв конкретних нормативних документів»');
 
-  // (6) WET_WOOD (рішення власника 2026-12-01): фізику не міняємо - T виходу газів із вологістю не падає, а росте, тож
-  // креозотне попередження при вищій вологості слабшає. Попередження про вологі дрова прямо каже, що модель не переносить
+  // (6) WET_WOOD (рішення власника 2026-12-01): вплив вологості на креозот у модель не додаємо - T виходу газів із нею не
+  // падає, тож креозотне попередження від вологи не сильнішає. Попередження про вологі дрова прямо каже, що модель не переносить
   // вологість на ризик креозоту. Одне формулювання в моделі й WARN_TXT.uk, uk і en, без цифр і назв норм.
   const wetCfg = (pct) => { const c = designInternals(normalizeConfig(clone(defaultConfig))); c.testBurn.woodMoisturePct = pct; return c; };
   const hasWet = (pct) => PhysicsModel.evaluate(wetCfg(pct)).warnings.some((w) => w.code === 'WET_WOOD');
@@ -95,9 +95,9 @@ import * as TH from '../js/thresholds.js';
   ok(Boolean(wetWarn) && wetWarn.message === wetUk, 'WET_WOOD: повідомлення моделі = WARN_TXT.uk (без дрейфу копій)', JSON.stringify([wetWarn && wetWarn.message, wetUk]));
   ok(/ККД\. Модель не переносить вологість на ризик креозоту: у реальності вологі дрова креозоту додають\.$/.test(wetUk) && /efficiency\. The model does not factor moisture into creosote risk: in reality, wet wood produces more creosote\.$/.test(wetEn) && !/[А-Яа-яІіЇїЄєҐґ]/.test(wetEn), 'WET_WOOD (uk, en): друге речення «модель не переносить вологість на ризик креозоту; у реальності вологі дрова креозоту додають»; en без кирилиці');
   ok(wetUk.includes('Вологість 30% знижує температуру допалювання та ККД') && wetEn.includes('Moisture 30% lowers afterburn temperature and efficiency') && !/норм|NFPA|СНиП|ДБН/i.test(wetUk), 'WET_WOOD: перше речення (вплив на ККД і T допалювання) і число вологості на місці, без назв норм');
-  // Межі чесності (REPORT §10): кілька клітинок (10 моделей × 5 режимів) мають слабше креозотне попередження при 35 %, ніж при 8 % -
-  // це артефакт моделі; у частині з них попередження слабшає ще до порогу WET_WOOD (23 %), тобто речення в WET_WOOD цих вікон не
-  // покриває. Які це клітинки й від якої вологості, каже модель, а абзац REPORT §10 звіряється з нею: зсунеться - тест нагадає.
+  // Межі чесності (REPORT §10): T виходу від вологості майже не міняється, тож креозотне попередження слабшає хіба там, де газ стоїть
+  // на самій межі порогу (10 моделей × 5 режимів). Це артефакт моделі. Які це клітинки й від якої вологості, каже модель, а абзац
+  // REPORT §10 звіряється з нею: зсунеться - тест нагадає.
   {
     const rankC = { none: 0, warn: 1, danger: 2 };
     const levelC = (e) => { const w = e.warnings.find((x) => x.code === 'CREOSOTE_RISK'); return w ? w.level : 'none'; };
@@ -108,12 +108,15 @@ import * as TH from '../js/thresholds.js';
       for (let pct = 9; pct <= 35; pct++) if (rankC[levelC(evalAt(base, pct))] < l8) return pct;
       return null;
     };
-    const weaker = [];
+    const weaker = [], warmer = [];
     for (const n of Object.keys(MODEL_PRESETS)) for (const m of ['start-up', 'low', 'medium', 'high', 'overnight']) {
       const base = uiCell(n, m).cfg; // піч, яку бачить користувач після «Застосувати» (кеш клітинок із блоків вище)
-      if (rankC[levelC(evalAt(base, 35))] < rankC[levelC(evalAt(base, 8))]) weaker.push(`${n}/${m}`);
+      const dry = evalAt(base, 8), wet = evalAt(base, 35);
+      warmer.push(wet.metrics.exitFlueTempC - dry.metrics.exitFlueTempC);
+      if (rankC[levelC(wet)] < rankC[levelC(dry)]) weaker.push(`${n}/${m}`);
     }
-    ok(weaker.length > 0 && weaker.length <= 5, 'креозотне попередження при 35 % вологості слабше, ніж при 8 %, лише в кількох клітинках із 50 (артефакт моделі)', JSON.stringify(weaker.sort()));
+    ok(Math.max(...warmer) <= 4, 'сирі дрова не гріють трубу в розрахунку: за 35 % води газ на виході щонайбільше на 4 °C гарячіший, ніж за 8 %', JSON.stringify([Math.min(...warmer), Math.max(...warmer)]));
+    ok(weaker.length <= 2, 'креозотне попередження при 35 % вологості слабше, ніж при 8 %, щонайбільше у двох клітинках із 50 (газ на самій межі порогу)', JSON.stringify(weaker.sort()));
     const fw = Object.fromEntries(weaker.map((cell) => [cell, firstWeakerOf(uiCell(...cell.split('/')).cfg)]));
     // Ці числа - для печі, спроєктованої при вологості за замовчуванням. Перевіряємо, що вологість на момент проєктування їх не зсуває.
     const moved = [];
@@ -129,8 +132,8 @@ import * as TH from '../js/thresholds.js';
     // Сам абзац REPORT §10 цитує ці числа: звіряємо його з моделлю (перенесення рядків не заважає). 23 % - перший відсоток,
     // при якому є WET_WOOD (поріг закріплено вище: 22 % - ні, 23 % - так).
     const rep = readApp('REPORT.md').replace(/\s+/g, ' ');
-    ok(rep.includes(`слабшає вже від ${fw['ws4/low']} % вологості, у ws10/low від ${fw['ws10/low']} % (у ws3/low лише від ${fw['ws3/low']} %), а \`WET_WOOD\` з'являється від 23 %`)
-      && rep.includes(`у вікнах ${fw['ws4/low']}–22 % (ws4/low) і ${fw['ws10/low']}–22 % (ws10/low)`)
+    const since = weaker.map((cell) => `у ${cell} від ${fw[cell]} %`).join(', '), exitAt = (pct) => evalAt(uiCell('ws6', 'medium').cfg, pct).metrics.exitFlueTempC;
+    ok(rep.includes(`креозотне попередження слабшає ${since}, а \`WET_WOOD\` з'являється від 23 %`) && rep.includes(`НЕ падає (${exitAt(8)} → ${exitAt(35)} °C)`)
       && rep.includes('при проєктуванні в діапазоні 8–35 % вони ті самі'),
     'REPORT §10: числа вікон вологості (від якої слабшає, де починається WET_WOOD, без зсуву при іншій вологості проєктування) збігаються з моделлю', JSON.stringify(fw));
     // Решта чисел абзацу: кількість клітинок із ослабленим креозотом, поріг «понад N %» і вологість проєктування за замовчуванням

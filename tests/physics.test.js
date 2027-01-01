@@ -103,8 +103,8 @@ const invalidResult = validateConfig(invalid);
 ok(!invalidResult.valid, 'invalid door geometry detected', JSON.stringify(invalidResult.errors));
 ok(invalidResult.errors.some((item) => item.code === 'DOOR_TOO_WIDE'), 'invalid geometry has stable code');
 
-// 16. Major #1: ККД не має зростати з вологістю дров (латентна теплота
-// пароутворення йде в димохід, а не зникає безслідно).
+// 16. Major #1: ККД не має зростати з вологістю дров: більше пари несе тепло в
+// димохід (саме випаровування вже відняте від теплоти дров, REPORT §22).
 {
   let anyRise = 0, n = 0;
   for (const w of [40, 70, 100, 130]) for (const mode of ['start-up', 'low', 'medium', 'high', 'overnight']) {

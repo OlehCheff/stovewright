@@ -72,7 +72,8 @@ function readStove(config) {
     turns: flueBends + FLUE.turns[route][outlet],
     roomPipeM: route === 'wall' ? connectorM + (outlet === 'top' ? (d / 2 + flueAxisZ(config)) / 100 + FLUE.riseM : 0) : (outlet === 'rear' ? connectorM : 0),
     // Дрова, каталізатор, калібрування за журналом.
-    moisturePct, wetPct: Math.max(0, moisturePct - WOOD.dryPct), woodKwhKg: (WOOD.kwhKg[testBurn?.woodSpecies] || WOOD.kwhKg.birch) * (1 - moisturePct * WOOD.kwhLossPerPct),
+    moisturePct, wetPct: Math.max(0, moisturePct - WOOD.dryPct), loadKgL: WOOD.loadKgL[testBurn?.woodSpecies] || WOOD.loadKgL.birch,
+    woodKwhKg: (WOOD.kwhKg[testBurn?.woodSpecies] || WOOD.kwhKg.birch) * (1 - moisturePct * WOOD.kwhLossPerPct),
     catalyst: Boolean(combustion?.catalyst?.enabled), catalystC: +combustion?.catalyst?.lightoffC || 260,
     calibrationFactor: calibration?.enabled && calibration.globalScale ? calibration.globalScale * (calibration.modeScale?.[mode] || 1) : 1,
   };
@@ -98,7 +99,7 @@ function airSupply(s) {
 
 // Витрата газу береться від потужності на плато тяги, а не від справжньої: та сама множиться на тягу, і вийшло б замкнене коло.
 function flueAndDraft(s, a) {
-  const gasKgS = Math.max(saneKw(a.burnRateKw * DRAFT.factorMax), FLUE.minKw) / (s.woodKwhKg * 3600) * (1 + FLUE.airPerWood * a.lambda);
+  const gasKgS = Math.max(saneKw(a.burnRateKw * DRAFT.factorMax), FLUE.minKw) / 3600 * (1 / s.woodKwhKg + FLUE.airPerKwh * a.lambda);
   const coolingScale = (s.flueDiaCm / FLUE.refDiaCm) * (FLUE.refGasKgS / gasKgS) ** FLUE.flowExp, coolingPerM = FLUE.coolPerM * coolingScale;
   // Патрубок у кімнаті - той самий газ і той самий Ø. Без нього множник рівно 1: числа звичайної печі не зсуваються й на останній знак.
   const pipeKeep = s.roomPipeM > 0 ? Math.exp(-FLUE.pipePerM * coolingScale * s.roomPipeM) : 1;
@@ -148,7 +149,7 @@ function efficiency(s, a, f, z) {
       + tallFlue * EFF.flueShare + onTarget - s.wetPct * WOOD.burnLossPct + (z.active ? EFF.lit : EFF.unlit) + MODE[s.mode].eff,
     EFF.min, EFF.max,
   );
-  // Газ після ходів печі. Зайве повітря нагрівається й несе тепло в трубу (втрати ∝ λ), а теплота пари від λ не залежить.
+  // Газ після ходів печі. Зайве повітря нагрівається й несе тепло в трубу (втрати ∝ λ), а втрати від вологи від λ не залежать.
   const gasC = clamp(z.tempC - s.passes * LOSS.passC - s.insulationCm * LOSS.insulationC - s.refractoryCm * LOSS.plateC, LOSS.gasMinC, LOSS.gasMaxC);
   const excessAir = siegert(a.lambda) / siegert(LOSS.lambdaRef);
   const sensiblePct = Math.max(0, LOSS.base + (gasC - LOSS.atC) * LOSS.perC + (1 - z.keep) * LOSS.keep - s.passes * LOSS.pass);
@@ -165,7 +166,7 @@ function efficiency(s, a, f, z) {
 // Час горіння = енергія закладки / потужність. І закладка, і потужність ∝ об'єму топки, тож від розміру печі він не залежить.
 function output(s, a, f, z, e) {
   const grossKw = saneKw(a.burnRateKw * f.draftFactor), heatKw = saneKw(grossKw * e.pct / 100 * s.calibrationFactor);
-  const maxLoadKg = s.liters * WOOD.loadKgL * WOOD.loadShare, loadKg = maxLoadKg * MODE[s.mode].fill;
+  const maxLoadKg = s.liters * s.loadKgL * WOOD.loadShare, loadKg = maxLoadKg * MODE[s.mode].fill;
   const inputKwh = loadKg * s.woodKwhKg, usefulKwh = inputKwh * e.pct / 100, hours = usefulKwh / Math.max(heatKw, TIME.minKw);
   return {
     grossKw, heatKw, maxLoadKg, loadKg, inputKwh, usefulKwh, hours: Number.isFinite(hours) ? clamp(hours, 0, TIME.maxHours) : 0,

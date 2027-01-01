@@ -702,8 +702,8 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     const iL = report.indexOf('### Кластер L');
     const secL = iL > 0 ? report.slice(iL) : '';
     ok(iL > report.indexOf('## 10. ') && report.indexOf('## 10. ') > 0 && /temperatures\.js/.test(secL) && /\| Температура \(default medium, труба 5 м\) \|/.test(secL) && /модельна оцінка/.test(secL) && /ваш вимір, у модель не входить/.test(secL)
-      && /182 → 193/.test(secL) && /FLUE\.roomC = 20/.test(secL) && /calcNote/.test(secL) && /CALC_PHRASE/.test(secL),
-      'REPORT §10: кластер L - таблиця температур (джерело, що це за кодом, де в UI, підпис), позначка «розрахункове», межі чесного формулювання (вологість → T виходу росте, погода не моделюється)');
+      && /T виходу газів при цьому НЕ падає/.test(secL) && /FLUE\.roomC = 20/.test(secL) && /calcNote/.test(secL) && /CALC_PHRASE/.test(secL),
+      'REPORT §10: кластер L - таблиця температур (джерело, що це за кодом, де в UI, підпис), позначка «розрахункове», межі чесного формулювання (вологість → T виходу не падає, погода не моделюється)');
     // Числа таблиці - ті самі, що рахує модель і що стоять на повзунках на початку.
     const inTable = [...secL.matchAll(/^\| `(\w+)`(?: \/ `(\w+)`)? ≈ (\d+)(?: \/ (\d+))? °C/gm)].flatMap(([, k1, k2, v1, v2]) => [[k1, +v1], ...(k2 ? [[k2, +v2]] : [])]);
     const stale = inTable.filter(([key, v]) => Math.abs(mL[key] - v) > 1).map(([key, v]) => `${key}: ${v} → ${mL[key]}`), start = USER_TEMPS.map((r) => defaultConfig.testBurn[r.field]);
@@ -726,7 +726,7 @@ function names0() { return Object.keys(MODEL_PRESETS); }
     ok(hiding.length === 0, 'CSS не ховає рядок безпеки, calcNote і блок інструкції', JSON.stringify(hiding));
     // REPORT чесно описує вологість і креозот.
     const rep10 = readApp('REPORT.md');
-    ok(!/практично не\s+залежить/.test(rep10) && /ws10\/low, ws3\/low, ws4\/low/.test(rep10) && /артефакт моделі/.test(rep10), 'REPORT §10: вологість і креозот описані чесно (у моделі вологіші дрова креозот не додають, а в 3 клітинках гасять - артефакт)');
+    ok(!/практично не\s+залежить/.test(rep10) && /клітинок серії \(ws10\/low\)/.test(rep10) && /артефакт моделі/.test(rep10), 'REPORT §10: вологість і креозот описані чесно (у моделі вологіші дрова креозот не додають, а в 1 клітинці гасять - артефакт)');
     // Test Burn: початкові значення не називаються «вашими вимірами».
     ok(S2.uk.tbExampleReadings && S2.en.tbExampleReadings && !/\d/.test(S2.uk.tbExampleReadings + S2.en.tbExampleReadings) && /приклад/.test(S2.uk.tbRefTempsHint) && /examples/.test(S2.en.tbRefTempsHint), 'Test Burn: початкові температури названо прикладом без цифр, підказка це каже (що підсумок міняє назву після першої правки, перевіряє браузер)');
     // Тур: GLTF/STL не «для виробництва».
