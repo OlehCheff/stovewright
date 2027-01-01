@@ -807,12 +807,14 @@ function names0() { return Object.keys(MODEL_PRESETS); }
 // Українська панель без англійських слів і літер. Лишаються тільки назви, однакові в усіх мовах: файли, норми, моделі, CO, T.
 {
   const page = readApp('index.html');
-  const same = new Set('Stovewright WS CSV SVG DXF JSON PDF GLTF glTF STL WebGL CO CFD ISO mK BF EN UA T'.split(' ')), seven = new Proxy({}, { get: (o, k) => (k === 'square' ? undefined : 7) }), bad = [];
+  const same = new Set('Stovewright Claude WS CSV SVG DXF JSON PDF GLTF glTF STL WebGL CO CFD ISO mK BF EN UA T'.split(' ')), seven = new Proxy({}, { get: (o, k) => (k === 'square' ? undefined : 7) }), bad = [];
   const look = (where, s) => { for (const w of String(s).replace(/<[^>]*>|\$\{\w+\}|woodstove2ConfigV1\.corrupt|&\w+;|3D|°C/g, ' ').match(/[A-Za-z]+/g) || []) if (!same.has(w)) bad.push(`${where}: ${w}`); };
   const walk = (where, o, arg) => { for (const [k, v] of Object.entries(o)) look(`${where}.${k}`, typeof v === 'function' ? v(arg) : v); };
   walk('STR', STR.uk); walk('TOUR', TOUR.uk); walk('TB_TXT', TB_TXT.uk, seven); walk('WARN_TXT', WARN_TXT.uk, 7); walk('VALIDATION_TXT', VALIDATION_TXT.uk, seven); walk('OUTLET_TXT', OUTLET_TXT.uk, seven); look('VALIDATION_TXT.square', VALIDATION_TXT.uk.BOTTOM_INTAKE_CHOKED({ square: true, area: 7, need: 7 }));
   look('index.html', page.replace(/<!--[\s\S]*?-->|<(script|style)[\s\S]*?<\/\1>/g, ' ')); for (const [, v] of page.replace(/<script[\s\S]*?<\/script>/g, ' ').matchAll(/ (?:title|aria-label|placeholder)="([^"]*)"/g)) look('index.html @', v);
   ok(bad.length === 0, 'Українська панель: англійських слів немає', bad.slice(0, 12).join('; '));
+  // Перевірка конфігурації відсилає до «Проблеми»: над списком зауважень стоїть саме такий заголовок.
+  ok(/<h3 data-i18n="problemsTitle">[^<]+<\/h3>\n +<ul id="warnings">/.test(page) && [['uk', '«Проблеми»'], ['en', '"Issues"']].every(([l, name]) => name.includes(STR[l].problemsTitle) && STR[l].validConfigNotes.includes(name) && STR[l].validConfigDanger.includes(name)), '«Проблеми»: заголовок над списком той самий, на який посилається перевірка');
   // Режими й вигляди мають назви обома мовами: рядок режиму, кімната, журнал і калібрування беруть їх зі списку на панелі.
   const list = (id) => [...page.match(new RegExp(`<select id="${id}"[\\s\\S]*?</select>`))[0].matchAll(/<option value="([^"]+)" data-i18n="(\w+)">/g)].map((m) => ({ value: m[1], key: m[2] })), modes = list('operationMode');
   const names = modes.map((m) => STR.uk[m.key]);

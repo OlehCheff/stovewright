@@ -11,7 +11,7 @@ import {
   DESIGN_TEMP_C, FIT_MM, gapPerSideMm, filletA, stitch, weldSymbolSVG, ceilTo, round, mm3,
 } from './production.js';
 import { PROD_TXT, STR } from './i18n.js';
-import { safetyShortLines, safetyDxfNote, dxfAscii } from './safety.js';
+import { safetyShortLines, safetyDxfNotes, dxfAscii } from './safety.js';
 import { buildCutLayout, ELLIPSE_SEGMENTS, slotPoints } from './cutlayout.js';
 import { BLANK_ALLOWANCE, BLANK_ALLOWANCE_PCT } from './thresholds.js';
 import { buildSpec } from './spec.js';
@@ -504,8 +504,8 @@ export function bomToCsv(bom, lang = 'uk') {
 // міліметри. Сутності: LINE, CIRCLE, TEXT.
 // Шари: CUT (контури), HOLE (отвори), MARK (номери деталей = перший стовпчик BOM, лінії згину - features type 'line',
 // їх позначають, а не ріжуть, і службові рядки INFO/WARN), SHEET
-// (контур аркуша), NOTE (затверджена нотатка безпеки з js/safety.js). Нотатка: коментар групи 999 ПЕРШИМ рядком файлу
-// і окремий TEXT на шарі NOTE поза листами (y < 0). Кирилиці в DXF немає навмисно: R12 не знає UTF-8, а кодової
+// (контур аркуша), NOTE (затверджена нотатка безпеки з js/safety.js, два рядки). Нотатка: коментарі групи 999 на самому
+// початку файлу і TEXT на шарі NOTE поза листами (y < 0). Кирилиці в DXF немає навмисно: R12 не знає UTF-8, а кодової
 // сторінки у файлі немає. Параметр lang на DXF не впливає (завжди англійський BOM). Без компенсації різу й підводів.
 const DXF_LAYERS = [['CUT', 1], ['HOLE', 5], ['MARK', 3], ['SHEET', 8], ['NOTE', 2]];
 
@@ -528,9 +528,9 @@ export function buildDXFExport(cfg, opts = {}) {
   };
   const rect = (layer, x0, y0, x1, y1) => { line(layer, x0, y0, x1, y0); line(layer, x1, y0, x1, y1); line(layer, x1, y1, x0, y1); line(layer, x0, y1, x0, y0); };
 
-  // Службові рядки під нотаткою (y < 0): NOTE (10 мм) у (20, -30), далі INFO/WARN із кроком 14 мм від y = -50.
-  const note = safetyDxfNote();
-  text(20, -30, 10, note, 'NOTE');
+  // Службові рядки під нотаткою (y < 0): NOTE (10 мм) при y = -30 і -46, далі INFO/WARN із кроком 14 мм від y = -66.
+  const notes = safetyDxfNotes();
+  notes.forEach((s, i) => text(20, -30 - 16 * i, 10, s, 'NOTE'));
   const service = [`INFO UNITS MM. SHEET ${lenMm}X${widMm}. MARGIN ${marginMm} GAP ${gapMm}. NO KERF COMPENSATION, NO LEAD-INS. NUMBERS = BOM NO. SIMPLE SHELF LAYOUT, NOT OPTIMISED.`];
   if (layout.sheets.some((s) => s.placements.some((p) => p.features.some((f) => f.type === 'line')))) service.push('INFO A LINE ON LAYER MARK IS A BEND LINE: MARK IT, DO NOT CUT.');
   for (const w of layout.warnings) service.push(w.text);
@@ -539,7 +539,7 @@ export function buildDXFExport(cfg, opts = {}) {
   for (const n of layout.notCut) {
     service.push(`INFO #${n.no} x${n.qty} ${n.reason} ${Math.round(n.wCm * 10)}x${Math.round(n.hCm * 10)} t${n.tMm} mm - ${asciiName(n.name)}`);
   }
-  service.forEach((s, i) => text(20, -50 - 14 * i, 6, s));
+  service.forEach((s, i) => text(20, -66 - 14 * i, 6, s));
 
   for (const s of layout.sheets) {
     rect('SHEET', s.x0, s.y0, s.x0 + s.wMm, s.y0 + s.hMm);
@@ -568,7 +568,7 @@ export function buildDXFExport(cfg, opts = {}) {
     '0', 'TABLE', '2', 'LAYER', '70', String(DXF_LAYERS.length),
     ...DXF_LAYERS.flatMap(([name, color]) => ['0', 'LAYER', '2', name, '70', '0', '62', String(color), '6', 'CONTINUOUS']),
     '0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES'];
-  return { text: ['999', note, ...head, ...out, '0', 'ENDSEC', '0', 'EOF'].join('\n'), layout };
+  return { text: [...notes.flatMap((s) => ['999', s]), ...head, ...out, '0', 'ENDSEC', '0', 'EOF'].join('\n'), layout };
 }
 
 export function buildDXF(cfg, lang = 'uk') {
@@ -639,7 +639,7 @@ export function buildDrawingSVG(cfg, lang = 'uk', date = new Date().toLocaleDate
     <text x="${margin}" y="${tbY + 32}" font-size="9" fill="#555">${tx.tb.steel} ${steelMm} ${tx.tolUnit} · ${tx.tb.mass} ${massKg} ${tx.tb.kg} · ${tx.tb.scale} · ${tx.tb.date} ${date}</text>
     <text x="${margin}" y="${tbY + 48}" font-size="9.5" font-style="italic" fill="#8a4b00">${esc((STR[lang] || STR.uk).transitionDisclaimerShort)}</text>
   `;
-  // ---- ФУТЕР БЕЗПЕКИ (js/safety.js): короткий рядок «оцінка, не сертифікація» мовою lang під штампом ----
+  // ---- ФУТЕР БЕЗПЕКИ (js/safety.js): «оцінка, не сертифікація» і «ще не перевірено» мовою lang під штампом ----
   // <text> у SVG не переноситься сам, тож рядок розбито наперед за СТАЛОЮ кількістю символів (не за totalW): число
   // рядків не залежить від конфігу, і полотно росте лише від самого креслення. Футер стоїть
   // НИЖЧЕ штампа й розширює viewBox донизу, тому не накладається на креслення; кожен рядок екранований (esc).

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Застереження · Stovewright</title>
+<meta name="description" content="Stovewright рахує орієнтовно. Креслення, файли DXF і списки матеріалів не є ні проєктом, ні експертизою, ні сертифікатом.">
+<link rel="stylesheet" href="../pages/page.css">
+<script src="../pages/page.js"></script>
+</head>
+<body>
+<header><a href="../">🔥 Stovewright</a><button id="langToggle" title="UA / EN">EN</button></header>
+<main>
+<article lang="uk">
+<h1>Застереження</h1>
+<p>Stovewright рахує орієнтовно. Креслення, файли DXF і списки матеріалів не є ні проєктом, ні експертизою, ні сертифікатом. У металі ще не перевірено жодної печі з цього сайту.</p>
+<p>Перед різанням звірте всі розміри. Перед монтажем прочитайте <a href="#safety">«Загальну інструкцію з безпеки»</a>. Монтаж має відповідати чинним пожежним та будівельним нормам.</p>
+<p>Не топіть без димоходу і без сигналізатора чадного газу. Не перекривайте тягу, поки в топці є жар.</p>
+<p>Відповідальність за конструкцію, монтаж і експлуатацію лежить на тому, хто будує й користується піччю.</p>
+<p>Сайт безкоштовний. Якщо зʼявиться реклама, партнерське посилання чи платне замовлення, це буде позначено поруч.</p>
+<h2>Ваші дані</h2>
+<p>Реєстрації немає. Ваша піч і журнал зберігаються у вашому браузері, ми їх не бачимо.</p>
+<p>Сайт стоїть на GitHub, а 3D-бібліотеку ваш браузер бере з jsDelivr. Обидва сервіси бачать вашу IP-адресу, а GitHub ще й записує її для безпеки.</p>
+</article>
+<article lang="en">
+<h1>Disclaimer</h1>
+<p>Stovewright gives estimates. The drawings, DXF files and material lists are not a design, an expert review or a certificate. No stove from this site has been tested in metal yet.</p>
+<p>Check all dimensions before cutting. Before installation, read the <a href="#safety">"General safety instruction"</a>. The installation must comply with the fire and building codes in force.</p>
+<p>Do not light the stove without a chimney or without a carbon monoxide alarm. Do not cut off the draft while there are still embers in the firebox.</p>
+<p>Responsibility for the construction, installation and operation of the stove lies with whoever builds and uses it.</p>
+<p>The site is free. If an ad, an affiliate link or a paid order ever appears, it will be marked right next to it.</p>
+<h2>Your data</h2>
+<p>There is no sign-up. Your stove and your log are stored in your browser; we do not see them.</p>
+<p>The site is hosted on GitHub, and your browser loads the 3D library from jsDelivr. Both services see your IP address, and GitHub also logs it for security.</p>
+</article>
+<section id="safety" hidden><div lang="uk"></div><div lang="en"></div></section>
+<script type="module">
+// Слів інструкції тут немає: вони лежать лише в js/i18n.js, і js/safety.js дає ті самі, що в застосунку.
+import { setHtml } from '../js/html.js';
+import { safetyHtml } from '../js/safety.js';
+const box = document.getElementById('safety');
+for (const el of box.children) setHtml(el, safetyHtml(el.lang));
+box.hidden = false;
+if (location.hash === '#safety') box.scrollIntoView();
+</script>
+</main>
+<footer><nav lang="uk"><a href="../beginners/">Новачкам</a>&nbsp;· <a href="../claude/">Як це зроблено з Claude</a>&nbsp;· <a href="../disclaimer/">Застереження</a></nav><nav lang="en"><a href="../beginners/">For beginners</a>&nbsp;· <a href="../claude/">How it was made with Claude</a>&nbsp;· <a href="../disclaimer/">Disclaimer</a></nav></footer>
+</body>
+</html>

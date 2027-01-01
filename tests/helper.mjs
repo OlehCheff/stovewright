@@ -71,6 +71,8 @@ export const gateStoves = once(() => {
 // зв'язків (поле - config - хто малює).
 export const readApp = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 export const JS_FILES = readdirSync(new URL('../js/', import.meta.url), { recursive: true }).map((f) => `js/${f.replaceAll('\\', '/')}`).filter((f) => f.endsWith('.js'));
+// Сторінки з текстами за посиланнями внизу панелі (tests/pages.test.js).
+export const PAGE_FILES = ['beginners', 'claude', 'disclaimer'].map((dir) => `${dir}/index.html`);
 export const UI_FILES = JS_FILES.filter((f) => f === 'js/app.js' || f.startsWith('js/ui/'));
 export const UI = UI_FILES.map(readApp).join('\n');
 // Код 3D разом (js/stove-*.js) і код списку деталей разом (js/bom*.js).

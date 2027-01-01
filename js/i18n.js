@@ -59,7 +59,7 @@ export const STR = {
      secPhys: 'Розрахунок (модельна оцінка)', kEff: 'Корисний ККД (розрахунок)', kKw: 'Потужність', kBurn: 'Горіння', kDraft: 'Тяга / топка',
     // Підказка «розрахункове значення, у реальності коливається (…)»: одна на екран, друк і порівняння (джерело — CALC_PHRASE).
     calcNote: calcSentence('uk'),
-    noIssues: 'Застосунок не виявив проблем (це не гарантія безпеки).',
+    problemsTitle: 'Проблеми', noIssues: 'Застосунок не виявив проблем (це не гарантія безпеки).',
     secCam: 'Камера', fov: 'Кут огляду', dist: 'Дистанція', focusY: 'Висота погляду',
     openDoor: 'Відкрити дверця', closeDoor: 'Закрити дверця', explode: 'Розібрати', assemble: 'Зібрати', explodeDist: 'Відстань між деталями', reset: 'Скинути',
     unitCm: 'см', unitMm: 'мм', unitH: 'год', unitPa: 'Па', unitL: 'л', unitKw: 'кВт', unitKwh: 'кВт·год', unitKg: 'кг', unitM3: 'м³', unitM2: 'м²', unitM: 'м', unitCm2: 'см²', unitMs: 'м/с', unitS: 'с',
@@ -74,6 +74,8 @@ export const STR = {
     share: 'Поділитися', copied: 'Посилання скопійовано', compare: 'Порівняння', saveCompare: 'Запамʼятати для порівняння',
     clearCompare: 'Очистити порівняння', screenshot: 'Знімок', printPdf: 'Друк / PDF', printFailed: 'Друк не вдався', exportGltfTip: 'Експорт сцени в glTF', exportStlTip: 'Експорт сцени в STL',
     secSafety: 'Монтаж і безпека',
+    // Сторінки за посиланнями внизу панелі: beginners/, claude/, disclaimer/. Так само зветься заголовок кожної (тест).
+    pageBeginners: 'Новачкам', pageStory: 'Як це зроблено з Claude', pageDisclaimer: 'Застереження',
     secValidation: 'Перевірка конфігурації', validConfig: 'Конфігурація пройшла перевірки застосунку (це не гарантія безпеки)',
     validConfigNotes: 'Помилок немає, але є зауваження — див. нижче та «Проблеми».', validConfigDanger: 'Є критичні проблеми — див. «Проблеми».', validConfigErrors: 'Конфігурація має помилки — див. нижче.', noPhysicsWarnings: 'Фізичних попереджень немає (див. перевірку конфігурації).',
     compareTitle: 'Порівняння конфігурацій', compareSaved: 'Запамʼятана', compareCurrent: 'Поточна', compareNone: 'Спочатку запамʼятайте конфігурацію.',
@@ -196,7 +198,7 @@ export const STR = {
     doorW: 'Door width', doorH: 'Door height',
      secPhys: 'Calculation (model estimate)', kEff: 'Useful efficiency (calculated)', kKw: 'Output', kBurn: 'Burn time', kDraft: 'Draft / firebox',
     calcNote: calcSentence('en'),
-    noIssues: 'The app found no issues (this is not a safety guarantee).',
+    problemsTitle: 'Issues', noIssues: 'The app found no issues (this is not a safety guarantee).',
     secCam: 'Camera', fov: 'FOV', dist: 'Distance', focusY: 'Focus Y',
     openDoor: 'Open door', closeDoor: 'Close door', explode: 'Explode', assemble: 'Assemble', explodeDist: 'Explode', reset: 'Reset',
     unitCm: 'cm', unitMm: 'mm', unitH: 'h', unitPa: 'Pa', unitL: 'L', unitKw: 'kW', unitKwh: 'kWh', unitKg: 'kg', unitM3: 'm³', unitM2: 'm²', unitM: 'm', unitCm2: 'cm²', unitMs: 'm/s', unitS: 's',
@@ -211,6 +213,7 @@ export const STR = {
     share: 'Share', copied: 'Link copied', compare: 'Compare', saveCompare: 'Save for comparison',
     clearCompare: 'Clear comparison', screenshot: 'Screenshot', printPdf: 'Print / PDF', printFailed: 'Print failed', exportGltfTip: 'Export scene as glTF', exportStlTip: 'Export scene as STL',
     secSafety: 'Installation and safety',
+    pageBeginners: 'For beginners', pageStory: 'How it was made with Claude', pageDisclaimer: 'Disclaimer',
     secValidation: 'Configuration check', validConfig: 'Configuration passed the app checks (not a safety guarantee)',
     validConfigNotes: 'No errors, but there are notes - see below and "Issues".', validConfigDanger: 'There are critical problems - see "Issues".', validConfigErrors: 'The configuration has errors - see below.', noPhysicsWarnings: 'No physics warnings (see the configuration check).',
     compareTitle: 'Configuration comparison', compareSaved: 'Saved', compareCurrent: 'Current', compareNone: 'Save a configuration first.',
@@ -647,7 +650,9 @@ export const TOUR = {
 // Єдині числа в тексті: 85 °C, 20 °C, 101, 112 (нумерація 1..11 додається при показі). Назв нормативних документів
 // тут немає: лише загальне «чинні пожежні та будівельні норми». Англійський переклад — той самий зміст, без
 // доданих і змінених чисел.
-// Структура: heading; shortLine (короткий рядок, завжди видимий); sharedExtra (додається до короткого рядка, коли
+// Структура: heading; shortLine (короткий рядок, завжди видимий); untested (рядок під ним: екран, друк, креслення; у DXF -
+// SAFETY_DXF_UNTESTED; затверджено власником 2027-01-01; коли перша піч пройде випробування, змінити його, рядок DXF і ті самі слова
+// на сторінках beginners/ та disclaimer/ - тест нагадає); sharedExtra (додається до короткого рядка, коли
 // відкрито конфіг із чужого посилання); importedExtra (так само, коли конфіг завантажено з файлу JSON);
 // statusTitle + status (вступний абзац повної інструкції); sections[11]. Речення importedExtra затверджено власником
 // 2026-12-01 (uk); en — переклад за зразком sharedExtra.
@@ -655,6 +660,7 @@ export const SAFETY_TXT = {
   uk: {
     heading: `Загальна інструкція з безпеки`,
     shortLine: `Розрахунок — спрощена модель з оціночними константами: це не проєкт, не експертиза і не сертифікація. Реальні значення відрізняються (вологість дров, тяга, погода, якість виготовлення). Перед будівництвом і монтажем прочитайте «Загальну інструкцію з безпеки».`,
+    untested: `У металі ще не перевірено жодної печі з цього сайту.`,
     sharedExtra: `Це конфігурація з чужого посилання, вона не перевірена. Перевірте всі розміри й параметри самі.`,
     importedExtra: `Це конфігурація з імпортованого файлу, вона не перевірена. Перевірте всі розміри й параметри самі.`,
     statusTitle: `Статус розрахунку`,
@@ -676,6 +682,7 @@ export const SAFETY_TXT = {
   en: {
     heading: `General safety instruction`,
     shortLine: `The calculation is a simplified model with estimated constants: it is not a design, not an expert review and not a certification. Real values differ (wood moisture, draft, weather, build quality). Before construction and installation, read the "General safety instruction".`,
+    untested: `No stove from this site has been tested in metal yet.`,
     sharedExtra: `This is a configuration from someone else's link and it has not been verified. Check all dimensions and parameters yourself.`,
     importedExtra: `This is a configuration from an imported file and it has not been verified. Check all dimensions and parameters yourself.`,
     statusTitle: `About this calculation`,
@@ -701,3 +708,5 @@ export const SAFETY_TXT = {
 // обох мов: R12 не знає UTF-8, у файлі немає кодової сторінки, тож кирилиця в DXF перетворилась би на «кракозябри».
 // Без `%` і переносів рядка (див. safety.js).
 export const SAFETY_DXF_NOTE = 'ESTIMATE ONLY - NOT A DESIGN, EXPERT REVIEW OR CERTIFICATION. READ THE GENERAL SAFETY INSTRUCTION BEFORE BUILDING.';
+// Те саме, що untested вище.
+export const SAFETY_DXF_UNTESTED = 'NO STOVE FROM THIS SITE HAS BEEN TESTED IN METAL YET.';

@@ -24,7 +24,10 @@ if (boot.clearHash) { try { history.replaceState(null, '', location.pathname + l
 export let config = boot.config; // міняє його лише change(): нову піч одразу бачать усі модулі
 
 export let lang = getLang();
-export const switchLang = () => { lang = lang === 'en' ? 'uk' : 'en'; setLang(lang); };
+export const switchLang = () => {
+  lang = lang === 'en' ? 'uk' : 'en'; setLang(lang);
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash); // інакше ?lang= з адреси перекрив би вибір після F5
+};
 // Текст за ключем; values - значення для місць ${…} у ньому.
 export const t = (key, values = {}) => (STR[lang][key] || STR.uk[key] || key).replace(/\$\{(\w+)\}/g, (_, name) => values[name]);
 

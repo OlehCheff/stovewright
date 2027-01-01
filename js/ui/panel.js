@@ -9,7 +9,7 @@ import { getByPath, hasDoorGlass, normalizeConfig, setByPath } from '../config.j
 import { designInternals } from '../autodesign.js';
 import { TOUR } from '../i18n.js';
 import { html, raw, setHtml } from '../html.js';
-import { safetyHtml, safetyShortLine } from '../safety.js';
+import { safetyHtml, safetyShortLine, safetyUntested } from '../safety.js';
 import { byId, change, config, lang, onClick, paint, painter, switchLang, t } from './state.js';
 import { toaster } from './notices.js';
 
@@ -70,11 +70,12 @@ function bindField(el) {
 
 // Застереження - першим із текстів і окремо: збій будь-якого іншого не має лишити екран без нього.
 // Самих слів немає ні в index.html, ні тут: лише в SAFETY_TXT (i18n.js).
-painter('words', () => { byId('safetyShort').textContent = safetyShortLine(lang); setHtml(byId('safetyFull'), safetyHtml(lang)); });
+painter('words', () => { byId('safetyShort').textContent = safetyShortLine(lang); byId('safetyUntested').textContent = safetyUntested(lang); setHtml(byId('safetyFull'), safetyHtml(lang)); });
 painter('words', () => {
   document.documentElement.lang = lang; document.title = t('title');
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
   byId('langToggle').textContent = lang === 'en' ? 'UA' : 'EN';
+  for (const a of document.querySelectorAll('.pages a')) a.search = lang === 'en' ? '?lang=en' : ''; // ті сторінки відкриються цією ж мовою
   for (const [id, key] of Object.entries({ redesignInternals: 'redesignTip', exportGltf: 'exportGltfTip', exportStl: 'exportStlTip', moreToggle: 'moreActions' })) byId(id).title = t(key);
   for (const [id, key] of Object.entries({ closeCompare: 'noticeClose', moreToggle: 'moreActions' })) byId(id).setAttribute('aria-label', t(key));
   // TOUR - статичні константи з i18n.js із <b>; єдине місце, де raw() виправданий.

@@ -99,10 +99,11 @@
       <div class="calc-note" data-i18n="calcNote">Розрахункове значення, у реальності коливається (вологість дров, тяга, погода).</div>
     </div>
     <div class="hint disclaimer" data-i18n="transitionDisclaimer">Модель стаціонарна: рахує лише усталений режим горіння, без часової осі. Розпал і прогрів, дозавантаження та догоряння вугілля не моделюються — у цих фазах фактичні ККД, потужність, температури й димність інші. Режим «Розпал» — той самий усталений розрахунок з іншими заслінками, а не модель прогріву.</div>
+    <h3 data-i18n="problemsTitle">Проблеми</h3>
     <ul id="warnings"></ul>
   </div></details>
 
-  <div class="safety-short" id="safetyShort" role="note"></div>
+  <div class="safety-short" role="note"><p id="safetyShort"></p><p id="safetyUntested"></p></div>
 
   <details id="safetyBlock"><summary data-i18n="secSafety">Монтаж і безпека</summary><div class="body" id="safetyFull"></div></details>
 
@@ -293,6 +294,7 @@
     <button id="loadJson" class="ghost">JSON ⤒</button>
     <input type="file" id="fileJson" accept="application/json" hidden>
   </div>
+  <nav class="pages"><a href="./beginners/" data-i18n="pageBeginners">Новачкам</a>&nbsp;· <a href="./claude/" data-i18n="pageStory">Як це зроблено з Claude</a>&nbsp;· <a href="./disclaimer/" data-i18n="pageDisclaimer">Застереження</a></nav>
 </aside>
 
 <dialog id="compareModal" aria-labelledby="compareTitle"><div class="card">

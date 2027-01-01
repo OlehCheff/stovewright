@@ -11,7 +11,7 @@ import {
   SHEET_LEN_MM, SHEET_WID_MM, SHEET_MARGIN_MM, PART_GAP_MM, SHEET_PITCH_GAP_MM, HOLE_EDGE_MIN_MM, ELLIPSE_SEGMENTS, buildCutLayout,
 } from '../js/cutlayout.js';
 import * as SF from '../js/safety.js';
-import { SAFETY_DXF_NOTE } from '../js/i18n.js';
+import { SAFETY_DXF_NOTE, SAFETY_DXF_UNTESTED } from '../js/i18n.js';
 
 // Числа з розкладки, які потім звіряємо з текстом REPORT.
 const facts = {}, cases = stoveCases(), matrixCfgs = stoveMatrix();
@@ -158,9 +158,9 @@ const checkDxf = (name, cfg, orient) => {
     if (lt < 0 || rec.join() !== '2,70,3,72,73,40' || !layers.every((l) => l['6'] === 'CONTINUOUS') || layers.map((l) => `${l['2']}:${l['62']}`).join() !== 'CUT:1,HOLE:5,MARK:3,SHEET:8,NOTE:2') bad.push(`${name}:ltype-layer-records`);
     facts.layerColors = layers.map((l) => `${l['2']}:${l['62']}`).join();
   }
-  const head = pairs.slice(0, 3).map((p) => p.join('='));
-  if (head.join('|') !== `999=${SAFETY_DXF_NOTE}|0=SECTION|2=HEADER`) bad.push(`${name}:head(${head.join('|')})`);
-  if (pairs.filter(([c]) => c === '999').length !== 1) bad.push(`${name}:comments`);
+  const head = pairs.slice(0, 4).map((p) => p.join('='));
+  if (head.join('|') !== `999=${SAFETY_DXF_NOTE}|999=${SAFETY_DXF_UNTESTED}|0=SECTION|2=HEADER`) bad.push(`${name}:head(${head.join('|')})`);
+  if (pairs.filter(([c]) => c === '999').length !== 2) bad.push(`${name}:comments`);
   const tail = pairs.slice(-2).map((p) => p.join('='));
   if (tail.join('|') !== '0=ENDSEC|0=EOF' || !dxf.endsWith('EOF')) bad.push(`${name}:tail`);
   // Таблиця шарів: 70=5 і п'ять визначень; кожен використаний шар оголошено.
@@ -171,7 +171,8 @@ const checkDxf = (name, cfg, orient) => {
   if (!ents.every((e) => ['LINE', 'CIRCLE', 'TEXT'].includes(e.type))) bad.push(`${name}:entity-types`);
   if (!ents.every((e) => e['30'] === '0.000' && (e.type !== 'LINE' || e['31'] === '0.000'))) bad.push(`${name}:z`);
   const note = ents.filter((e) => e.type === 'TEXT' && e['8'] === 'NOTE');
-  if (note.length !== 1 || note[0]['1'] !== SAFETY_DXF_NOTE || !(+note[0]['20'] + +note[0]['40'] < 0)) bad.push(`${name}:note`);
+  const top = (e) => +e['20'] + +e['40'];
+  if (note.map((e) => e['1']).join('|') !== `${SAFETY_DXF_NOTE}|${SAFETY_DXF_UNTESTED}` || !(top(note[0]) < 0 && top(note[1]) < +note[0]['20'])) bad.push(`${name}:note`);
   const cutLines = ents.filter((e) => e.type === 'LINE' && e['8'] === 'CUT');
   const holeLines = ents.filter((e) => e.type === 'LINE' && e['8'] === 'HOLE'), holeCircles = ents.filter((e) => e.type === 'CIRCLE');
   const sheetLines = ents.filter((e) => e.type === 'LINE' && e['8'] === 'SHEET');
@@ -182,7 +183,7 @@ const checkDxf = (name, cfg, orient) => {
   const placements = layout.sheets.flatMap((s) => s.placements);
   // Усе, що ріжеться чи позначає лист, лежить при y >= 0; нотатка й службові рядки - при y < 0 (поза листами).
   if (![...cutLines, ...holeLines, ...holeCircles, ...sheetLines, ...bendLines].every((e) => +e['20'] >= 0 && (e['21'] === undefined || +e['21'] >= 0))) bad.push(`${name}:negative-y`);
-  if (svc.some((e) => +e['20'] + +e['40'] >= +note[0]['20']) || partMarks.length + svc.length !== marks.length) bad.push(`${name}:service-position`);
+  if (svc.some((e) => top(e) >= +note.at(-1)['20']) || partMarks.length + svc.length !== marks.length) bad.push(`${name}:service-position`);
   if (cutLines.length !== 4 * placements.length || partMarks.length !== placements.length || sheetLines.length !== 4 * layout.sheets.length) bad.push(`${name}:counts(${cutLines.length}/${placements.length})`);
   // Контур кожного аркуша у файлі = прямокутник [x0, x0 + 2500] x [0, 1250]; підпис - над ним (y = 1270): номер, товщина, кількість деталей.
   const sheetTexts = ents.filter((e) => e.type === 'TEXT' && e['8'] === 'SHEET');
@@ -480,7 +481,7 @@ for (const l of ['uk', 'en']) {
   const bomC = buildBOM(cases.default, null, l), csv = bomToCsv(bomC, l).split('\n');
   ok(csv[0].startsWith(l === 'en' ? 'No,Part,' : '№,Деталь,') && bomC.parts.every((p, i) => csv[i + 1].startsWith(`${i + 1},`) && p.no === i + 1), `BOM CSV ${l}: перший стовпчик «№» = 1..${bomC.parts.length} за порядком рядків BOM`);
 }
-ok(/^[\x20-\x7E]+$/.test(SF.safetyDxfNote()) && !/%/.test(SF.safetyDxfNote()) && SF.safetyDxfNote().length < 255, 'safetyDxfNote(): друковний ASCII без %, довжина в межах рядка DXF R12 (255)');
+ok(SF.safetyDxfNotes().length === 2 && SF.safetyDxfNotes().every((s) => /^[\x20-\x7E]+$/.test(s) && !/%/.test(s) && s.length < 255), 'safetyDxfNotes(): друковний ASCII без %, довжина в межах рядка DXF R12 (255)');
 ok(SF.dxfAscii('A%%dб\nB\r\nC') === 'Ad B C' && SF.dxfAscii('Привіт') === '' && SF.dxfAscii('  x  ') === 'x', 'dxfAscii: кирилиця, переноси й % не потрапляють у значення DXF (інакше ламають пари код/значення)');
 
 // ======================= Фаза 4, раунд 2: розгортки з листа, заслінка primary, орієнтація «довгою стороною» / «стоячи» =======================

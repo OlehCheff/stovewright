@@ -7,10 +7,10 @@
 import { fileURLToPath } from 'node:url';
 import { esc } from '../js/html.js';
 import { STORAGE_KEY } from '../js/config.js';
-import { STR, TB_TXT } from '../js/i18n.js';
+import { LANG_KEY, STR, TB_TXT } from '../js/i18n.js';
 import { JOURNAL_KEY, JOURNAL_MAX } from '../js/journal.js';
 import { PhysicsModel } from '../js/physics-model.js';
-import { importedNoticeText, safetyData, safetyShortLine, sharedNoticeText } from '../js/safety.js';
+import { importedNoticeText, safetyData, safetyShortLine, safetyUntested, sharedNoticeText } from '../js/safety.js';
 import { MODEL_TEMPS, USER_TEMPS } from '../js/temperatures.js';
 import { serve, openBrowser } from './smoke.helper.mjs';
 
@@ -65,8 +65,8 @@ const named = (name, start, ext) => ok(new RegExp(`^${start}-\\d{4}-\\d\\d-\\d\\
 // Дія на сторінці; label потрапляє в повідомлення, якщо після неї є помилка в консолі або зіпсоване число на екрані.
 const act = async (label, fn, ...args) => {
   const result = await page.run(fn, ...args);
-  // Зіпсоване число або назва ключа замість слова (undoPreset).
-  const broken = await page.run(() => /.{0,40}(NaN|undefined|Infinity|\[object|\$\{|\b[a-z]{2,}[A-Z][a-z]\w*).{0,20}/.exec(window.said())?.[0]);
+  // Зіпсоване число або назва ключа замість слова (undoPreset); jsDelivr - справжня назва.
+  const broken = await page.run(() => /.{0,40}(NaN|undefined|Infinity|\[object|\$\{|\b(?!jsDelivr\b)[a-z]{2,}[A-Z][a-z]\w*).{0,20}/.exec(window.said())?.[0]);
   ok(!page.errors.length, `${label}: ${page.errors.join(' | ')}`);
   ok(!broken, `${label}: на екрані «${broken}»`);
   return result;
@@ -129,7 +129,7 @@ const CELLS = {
 const steps = {
   async 'сторінка відкрилась, піч намальовано'() {
     await open();
-    const blank = await page.run((list) => list.filter((id) => !/[\p{L}\d]/u.test(document.getElementById(id).textContent)), ['m-kw', 'modeHint', 'phiStatus', 'roomResult', 'roomAdvice', 'outletVerdict', 'autoSummary', 'warnings', 'validationList', 'bomSummary', 'bomSpec', 'testBurnResult', 'loadRecommendation', 'testLog', 'calibrationResult', 'safetyShort', 'safetyFull', 'tourList', 'langToggle']);
+    const blank = await page.run((list) => list.filter((id) => !/[\p{L}\d]/u.test(document.getElementById(id).textContent)), ['m-kw', 'modeHint', 'phiStatus', 'roomResult', 'roomAdvice', 'outletVerdict', 'autoSummary', 'warnings', 'validationList', 'bomSummary', 'bomSpec', 'testBurnResult', 'loadRecommendation', 'testLog', 'calibrationResult', 'safetyShort', 'safetyUntested', 'safetyFull', 'tourList', 'langToggle']);
     same(blank.join(), '', 'порожньо');
     const usual = await look('звичайна'); await choose('steelColor', '#ff0000'); const red = await look('червона');
     ok(usual < 1 && red > 3, `пофарбована в червоне піч не почервоніла (${usual.toFixed(1)} -> ${red.toFixed(1)} %)`);
@@ -232,8 +232,8 @@ const steps = {
   async 'файли й друк, двома мовами'() {
     await reset();
     const csv = await file('exportBom'); named(csv[0], 'WS-6-деталі', '\\.csv'); ok(/^\ufeff?№,Деталь,/.test(csv[1]) && csv[1].split('\n').length > 40, 'CSV неповний');
-    const svg = await file('exportDrawing'); named(svg[0], 'WS-6-креслення', '\\.svg'); ok(/^<svg/.test(svg[1]) && svg[1].trim().endsWith('</svg>') && svg[1].split('data-dim').length > 30 && svg[1].split('WS-6').length === 3, 'SVG неповний');
-    const dxf = await file('exportDxf'); named(dxf[0], 'WS-6-cut', '\\.dxf'); ok(/^999\s+ESTIMATE ONLY/.test(dxf[1]) && /EOF\s*$/.test(dxf[1]) && !/[^ -~\r\n]/.test(dxf[1]), 'DXF неповний, без застереження або не латиницею');
+    const svg = await file('exportDrawing'); named(svg[0], 'WS-6-креслення', '\\.svg'); ok(/^<svg/.test(svg[1]) && svg[1].trim().endsWith('</svg>') && svg[1].split('data-dim').length > 30 && svg[1].split('WS-6').length === 3 && svg[1].includes(safetyUntested('uk')), 'SVG неповний');
+    const dxf = await file('exportDxf'); named(dxf[0], 'WS-6-cut', '\\.dxf'); ok(/^999\s+ESTIMATE ONLY.*\s+999\s+NO STOVE FROM THIS SITE/.test(dxf[1]) && dxf[1].split('NO STOVE FROM THIS SITE').length === 3 && /EOF\s*$/.test(dxf[1]) && !/[^ -~\r\n]/.test(dxf[1]), 'DXF неповний, без застереження або не латиницею');
     const json = await file('saveJson'); named(json[0], 'WS-6-проєкт', '\\.json'); ok(JSON.parse(json[1]).dimensions.widthCm === 70 && !JSON.parse(json[1]).calibration && json[1] === JSON.stringify(JSON.parse(json[1]), null, 2), 'JSON без розмірів або з калібруванням');
     ok(![csv[1], json[1]].some((text) => text.includes(safetyShortLine('uk').slice(0, 30))), 'у CSV чи JSON потрапив текст безпеки (рішення власника: не чіпати)');
     const gltf = await file('exportGltf'); named(gltf[0], 'WS-6-model', '\\.gltf'); ok(JSON.parse(gltf[1]).meshes.length > 50, 'GLTF без деталей');
@@ -246,7 +246,7 @@ const steps = {
       const paper = await act('друк', () => { window.printed = []; window.press('printPdf'); return window.printed[0]; }), t = STR[lang];
       named(/<title>(.*?)<\/title>/.exec(paper)[1], lang === 'uk' ? 'WS-6-звіт' : 'WS-6-report', '');
       // Порядок звіту: застереження, картинка, вердикт, показники, повна інструкція з безпеки, і лише тоді друк.
-      const order = [safetyShortLine(lang), '<img id="repImg" src="data:image/png', `${t.secValidation}: `, '<table>', `>${t.calcNote}</p>`, ...safetyData(lang).sections.map((x) => x.title), '<script>'].map((s) => paper.indexOf(/^[<>]/.test(s) ? s : esc(s)));
+      const order = [safetyShortLine(lang), safetyUntested(lang), '<img id="repImg" src="data:image/png', `${t.secValidation}: `, '<table>', `>${t.calcNote}</p>`, ...safetyData(lang).sections.map((x) => x.title), '<script>'].map((s) => paper.indexOf(/^[<>]/.test(s) ? s : esc(s)));
       ok(order.every((at, i) => at > (order[i - 1] ?? 0)), `звіт (${lang}): щось пропало або не на своєму місці: ${order}`);
       const seen = await page.run(() => [...document.querySelectorAll('#validationList li:not(:first-child), #warnings li:not(.info)')].map((x) => x.textContent.replace(/^[!✕] /, '')));
       ok(seen.length > 1 && seen.every((s) => paper.includes(esc(s))), `звіт (${lang}): на екрані попереджень ${seen.length}, у звіті не всі`);
@@ -433,11 +433,42 @@ const steps = {
     same(await page.run(() => document.querySelectorAll('#text li').length + location.hash), '2', 'рядків звіту'); same(await saved(STORAGE_KEY), stove, 'піч'); same(await saved(JOURNAL_KEY), log, 'журнал');
     await page.send('Page.navigate', { url: await page.run(() => document.getElementById('open').href) }); await page.until('сайт', () => document.getElementById('widthCm')?.value === '64' && document.querySelectorAll('#testLog b').length === 1); await open();
   },
+  // Сторінки за посиланнями внизу панелі: мова та сама, що в застосунку, вибір мови йде за людиною в обидва боки, усе влазить.
+  async 'сторінки «Новачкам», «Як це зроблено з Claude», «Застереження»'() {
+    const go = async (to) => { await page.send('Page.navigate', { url: to }); await page.until(to, (x) => location.href === x && document.readyState === 'complete', to); };
+    const app = async (to) => { await page.goto(to); return page.run(() => document.documentElement.lang); };
+    const seen = () => page.run(() => `${[...document.querySelectorAll('h1')].filter((x) => x.checkVisibility()).map((x) => x.textContent)}|${document.title}|${location.search}`);
+    await open();
+    for (const lang of ['uk', 'en']) {
+      const links = await page.run(() => [...document.querySelectorAll('.pages a')].map((a) => [a.href, a.textContent])), query = lang === 'en' ? '?lang=en' : '';
+      same(links.map(([, name]) => name).join(), ['pageBeginners', 'pageStory', 'pageDisclaimer'].map((key) => STR[lang][key]).join(), 'посилання внизу панелі');
+      for (const [address, name] of links) {
+        await go(address); await act(name, () => {}); same(await seen(), `${name}|${name} · Stovewright|${query}`, 'сторінка');
+        for (const width of [375, 320, 1280]) { await page.size(width, 700, width < 1000); const wide = await page.run(() => document.documentElement.scrollWidth); ok(wide <= width, `${name}, ${width} px: сторінка ширша за екран (${wide})`); }
+        ok(lang === 'uk' || !await page.run(() => /[а-яіїєґ]/i.test(document.body.innerText)), `${name}: кирилиця в англійській`);
+        // На папері чорним по білому, разом із номерами кроків.
+        await page.send('Emulation.setEmulatedMedia', { media: 'print' });
+        same(await page.run(() => [...new Set([...document.querySelectorAll('body, main *')].flatMap((x) => [null, '::before'].map((part) => getComputedStyle(x, part))).map((s) => `${s.color} ${s.backgroundColor}`))].join()), 'rgb(0, 0, 0) rgba(0, 0, 0, 0)', `${name}: друк`);
+        await page.send('Emulation.setEmulatedMedia', { media: '' });
+      }
+      // Повна інструкція стоїть тут словами застосунку, і посилання відкриває саме її.
+      await page.size(375, 700, true); await page.run(() => { location.hash = '#safety'; location.reload(); });
+      await page.until('інструкція з безпеки', (body) => { const x = document.getElementById('safety'); return x.offsetHeight > 700 && x.innerText.includes(body) && Math.abs(x.getBoundingClientRect().top) < 2; }, safetyData(lang).sections.at(-1).body);
+      await page.size(...WINDOW);
+      // Кнопка мови на сторінці міняє її і для застосунку.
+      const other = lang === 'en' ? 'uk' : 'en'; await page.run(() => document.getElementById('langToggle').click()); same(await saved(LANG_KEY), other, 'збережена мова');
+      same(await app(await page.run(() => document.querySelector('header a').href)), other, 'мова застосунку після сторінки');
+    }
+    // Надіслане англійське посилання: застосунок відкриється англійською, а вибір кнопкою лишиться й після F5.
+    await page.run(() => localStorage.clear()); await go(`${url}claude/?lang=en`); same(await seen(), `${STR.en.pageStory}|${STR.en.pageStory} · Stovewright|?lang=en`, 'надіслане посилання');
+    same(await app(await page.run(() => document.querySelector('.buttons a').href)), 'en', 'мова застосунку з посилання');
+    same(await page.run(() => [...document.querySelectorAll('.pages a')].map((a) => a.search).join()), '?lang=en,?lang=en,?lang=en', 'мова в посиланнях панелі'); await press('langToggle'); same(await app(await page.run(() => location.href)), 'uk', 'мова після F5'); await open();
+  },
   // Ламає сторінку навмисно. Застереження перекладається першим, тож збій інших текстів його не ховає; решта сайту живе.
   async 'збій однієї частини не ховає решту'() {
     await open(); await page.run(() => { document.getElementById('tourList').remove(); window.press('langToggle'); });
     ok(page.errors.length === 1 && /step failed \[words\]/.test(page.errors[0]), `збій не помічено: ${page.errors.join(' | ')}`); page.errors.length = 0;
-    same(await words('safetyShort'), safetyShortLine('en'), 'застереження після збою'); ok(safetyData('en').sections.every((x, i, all) => all.length === 11 && x.body) && (await words('safetyFull')).includes(safetyData('en').sections.at(-1).body), 'немає повної інструкції');
+    same(`${await words('safetyShort')} ${await words('safetyUntested')}`, `${safetyShortLine('en')} ${safetyUntested('en')}`, 'застереження після збою'); ok(safetyData('en').sections.every((x, i, all) => all.length === 11 && x.body) && (await words('safetyFull')).includes(safetyData('en').sections.at(-1).body), 'немає повної інструкції');
     await choose('widthCm', '66'); ok(parseFloat(await words('m-kw')) > 0, 'після збою не рахує'); await open();
   },
 };

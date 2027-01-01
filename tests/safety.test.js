@@ -1,6 +1,6 @@
 // Інструкція з безпеки: затверджений текст дослівно, де він з'являється, і жодних назв норм.
 // Лише цей файл: node tests/safety.test.js (друкує кожну перевірку). Усі разом: npm test.
-import { ok, clone, uiCell, readApp, JS_FILES, UI } from './helper.mjs';
+import { ok, clone, uiCell, readApp, JS_FILES, PAGE_FILES, UI } from './helper.mjs';
 import { PhysicsModel } from '../js/physics-model.js';
 import { STORAGE_KEY, MODEL_PRESETS, defaultConfig, normalizeConfig, applyModelPreset, encodeConfig, applyModePreset } from '../js/config.js';
 import { designInternals } from '../js/autodesign.js';
@@ -15,17 +15,17 @@ import * as TH from '../js/thresholds.js';
 {
   const { TOUR } = await import('../js/i18n.js');
 
-  // (1) Назви конкретних нормативних документів безпеки монтажу. Скануємо js/ (і js/ui/), css/, index.html,
+  // (1) Назви конкретних нормативних документів безпеки монтажу. Скануємо js/ (і js/ui/), css/, index.html, сторінки з текстами,
   // README.md, REPORT.md, AGENTS.md (нові модулі js/ підхоплюються самі, список файлів не веде ніхто).
   // docs/ НЕ скануємо навмисно: ROADMAP.md, qa-report-* і archive/ - історичні записи аудиту (ROADMAP.md
   // дослівно цитує тодішню знахідку з цими назвами), їх не переписують. tests/ теж поза сканом: тут сам
   // шаблон мусить містити ці назви. Виробничі посилання шару G (ISO 2768, ISO 13920, ISO 2553, EN 1993-1-2)
   // шаблон не зачіпає.
   const NORM_NAMES = /СНиП|СНіП|SNiP|NFPA|ДБН|DBN/i;
-  const scanned = [...JS_FILES, 'css/styles.css', 'index.html', 'README.md', 'REPORT.md', 'AGENTS.md'];
+  const scanned = [...JS_FILES, 'css/styles.css', 'index.html', ...PAGE_FILES, 'README.md', 'REPORT.md', 'AGENTS.md'];
   const normHits = [];
   for (const f of scanned) readApp(f).split('\n').forEach((line, i) => { if (!/sha384-/.test(line) && NORM_NAMES.test(line)) normHits.push(`${f}:${i + 1}`); });
-  ok(scanned.length > 20 && normHits.length === 0, 'немає назв конкретних нормативних документів монтажу (js, css, index.html, README, REPORT, AGENTS; docs/ історичні - поза сканом)', JSON.stringify(normHits));
+  ok(scanned.length > 20 && normHits.length === 0, 'немає назв конкретних нормативних документів монтажу (js, css, index.html, сторінки з текстами, README, REPORT, AGENTS; docs/ історичні - поза сканом)', JSON.stringify(normHits));
   ok(['СНиП 41-01-2003', 'снип', 'ДБН В.2.5-67', 'NFPA 211', 'nfpa', 'SNiP 2.04', 'DBN'].every((s) => NORM_NAMES.test(s)) && !NORM_NAMES.test('ISO 2768-mK, ISO 13920-BF, EN 1993-1-2, чинні пожежні та будівельні норми'),
     'шаблон назв норм ловить назви (будь-який регістр) і не чіпає ISO/EN шару G та загальне «чинні норми»');
 
@@ -149,7 +149,7 @@ import * as TH from '../js/thresholds.js';
 // посилання. Еталон APPROVED_UK нижче - ЗАТВЕРДЖЕНИЙ ВЛАСНИКОМ український текст: він навмисно лежить у тесті окремою
 // копією, щоб будь-яка правка тексту без рішення власника валила тест. Годинника в перевірках немає.
 {
-  const { SAFETY_TXT, SAFETY_DXF_NOTE } = await import('../js/i18n.js');
+  const { SAFETY_TXT, SAFETY_DXF_NOTE, SAFETY_DXF_UNTESTED } = await import('../js/i18n.js');
   const SF = await import('../js/safety.js');
   const { esc, isSafeHtml } = await import('../js/html.js');
   const cyr = /[А-Яа-яІіЇїЄєҐґʼ]/;
@@ -157,6 +157,8 @@ import * as TH from '../js/thresholds.js';
   const APPROVED_UK = {
     heading: `Загальна інструкція з безпеки`,
     shortLine: `Розрахунок — спрощена модель з оціночними константами: це не проєкт, не експертиза і не сертифікація. Реальні значення відрізняються (вологість дров, тяга, погода, якість виготовлення). Перед будівництвом і монтажем прочитайте «Загальну інструкцію з безпеки».`,
+    // Додано 2027-01-01 за рішенням власника: рядок під коротким, поки жодна піч не випробувана.
+    untested: `У металі ще не перевірено жодної печі з цього сайту.`,
     sharedExtra: `Це конфігурація з чужого посилання, вона не перевірена. Перевірте всі розміри й параметри самі.`,
     // Додано 2026-12-01 за рішенням власника (застереження після імпорту файлу JSON; те саме, що для чужого посилання).
     importedExtra: `Це конфігурація з імпортованого файлу, вона не перевірена. Перевірте всі розміри й параметри самі.`,
@@ -179,22 +181,23 @@ import * as TH from '../js/thresholds.js';
   // Редакцію «NOT A DESIGN, EXPERT REVIEW OR CERTIFICATION» затверджено власником 2026-12-01 (було «NOT A CERTIFIED DESIGN»):
   // вона дзеркалить український короткий рядок «не проєкт, не експертиза і не сертифікація».
   const APPROVED_DXF_NOTE = 'ESTIMATE ONLY - NOT A DESIGN, EXPERT REVIEW OR CERTIFICATION. READ THE GENERAL SAFETY INSTRUCTION BEFORE BUILDING.';
+  const APPROVED_DXF_UNTESTED = 'NO STOVE FROM THIS SITE HAS BEEN TESTED IN METAL YET.'; // 2027-01-01
   const NUMBERS_ALLOWED = ['101', '112', '20', '85'];
 
   // Усі рядки тексту мовою (заголовок, статус, назви й тіла розділів) - для перевірок чисел, назв норм тощо.
-  const textsOf = (d) => [d.heading, d.shortLine, d.sharedExtra, d.importedExtra, d.statusTitle, d.status, ...d.sections.flatMap((s) => [s.title, s.body])];
+  const textsOf = (d) => [d.heading, d.shortLine, d.untested, d.sharedExtra, d.importedExtra, d.statusTitle, d.status, ...d.sections.flatMap((s) => [s.title, s.body])];
   const numbersOf = (strs) => strs.flatMap((s) => s.match(/\d+/g) || []).sort();
 
   // (1) Український текст у коді дослівно дорівнює затвердженому: структура, 11 розділів, заголовки й тіла.
   {
     const uk = SAFETY_TXT.uk;
     const diff = [];
-    for (const k of ['heading', 'shortLine', 'sharedExtra', 'importedExtra', 'statusTitle', 'status']) if (uk[k] !== APPROVED_UK[k]) diff.push(k);
+    for (const k of ['heading', 'shortLine', 'untested', 'sharedExtra', 'importedExtra', 'statusTitle', 'status']) if (uk[k] !== APPROVED_UK[k]) diff.push(k);
     if (uk.sections.length !== 11) diff.push(`sections.length=${uk.sections.length}`);
     APPROVED_UK.sections.forEach((s, i) => { for (const k of ['title', 'body']) if (!uk.sections[i] || uk.sections[i][k] !== s[k]) diff.push(`sections[${i}].${k}`); });
-    ok(diff.length === 0, 'SAFETY_TXT.uk дослівно дорівнює тексту, затвердженому власником (heading, shortLine, sharedExtra, importedExtra, statusTitle, status, 11 розділів)', JSON.stringify(diff));
-    ok(JSON.stringify(Object.keys(uk).sort()) === JSON.stringify(Object.keys(APPROVED_UK).sort()) && uk.sections.every((s) => JSON.stringify(Object.keys(s).sort()) === '["body","title"]'), 'SAFETY_TXT.uk: структура без зайвих полів (лише heading, shortLine, sharedExtra, importedExtra, statusTitle, status, sections[{title, body}])');
-    ok(SAFETY_DXF_NOTE === APPROVED_DXF_NOTE && SF.safetyDxfNote() === APPROVED_DXF_NOTE, 'нотатка DXF дослівно дорівнює затвердженій константі');
+    ok(diff.length === 0, 'SAFETY_TXT.uk дослівно дорівнює тексту, затвердженому власником (heading, shortLine, untested, sharedExtra, importedExtra, statusTitle, status, 11 розділів)', JSON.stringify(diff));
+    ok(JSON.stringify(Object.keys(uk).sort()) === JSON.stringify(Object.keys(APPROVED_UK).sort()) && uk.sections.every((s) => JSON.stringify(Object.keys(s).sort()) === '["body","title"]'), 'SAFETY_TXT.uk: структура без зайвих полів (лише heading, shortLine, untested, sharedExtra, importedExtra, statusTitle, status, sections[{title, body}])');
+    ok(SAFETY_DXF_NOTE === APPROVED_DXF_NOTE && SAFETY_DXF_UNTESTED === APPROVED_DXF_UNTESTED && SF.safetyDxfNotes().join('|') === `${APPROVED_DXF_NOTE}|${APPROVED_DXF_UNTESTED}`, 'нотатка DXF дослівно дорівнює двом затвердженим рядкам');
     ok(STR.uk.secSafety === 'Монтаж і безпека' && STR.en.secSafety === 'Installation and safety', 'назва блоку «Монтаж і безпека» є в обох словниках');
   }
 
@@ -206,7 +209,7 @@ import * as TH from '../js/thresholds.js';
     ok(textsOf(uk).every((s) => typeof s === 'string' && s.trim().length > 3) && textsOf(en).every((s) => typeof s === 'string' && s.trim().length > 3), 'SAFETY_TXT: жодного порожнього рядка в uk і en');
     ok(!textsOf(en).some((s) => cyr.test(s)) && !cyr.test(SAFETY_DXF_NOTE) && textsOf(uk).every((s, i) => s !== textsOf(en)[i]), 'англійський текст безпеки без кирилиці й справді перекладений');
     // Вірність англійського тексту: ключові твердження й числа на своїх місцях (а не просто «якийсь текст»).
-    ok(/not a design/i.test(en.shortLine) && /not a certification/i.test(en.shortLine) && /General safety instruction/.test(en.shortLine) && /certification/i.test(en.status) && /someone else's link/.test(en.sharedExtra) && /imported file/.test(en.importedExtra) && /not been verified/.test(en.importedExtra) && /Check all dimensions/.test(en.importedExtra), 'EN: короткий рядок, статус і додатки (чуже посилання, імпортований файл) передають зміст (не проєкт, не експертиза, не сертифікація; не перевірено)');
+    ok(/not a design/i.test(en.shortLine) && /not a certification/i.test(en.shortLine) && /General safety instruction/.test(en.shortLine) && /^No stove .*tested in metal yet\.$/.test(en.untested) && /certification/i.test(en.status) && /someone else's link/.test(en.sharedExtra) && /imported file/.test(en.importedExtra) && /not been verified/.test(en.importedExtra) && /Check all dimensions/.test(en.importedExtra), 'EN: короткий рядок, статус і додатки (чуже посилання, імпортований файл) передають зміст (не проєкт, не експертиза, не сертифікація; не перевірено)');
     ok(/85 °C/.test(en.sections[1].body) && /20 °C/.test(en.sections[1].body) && /101/.test(en.sections[9].body) && /112/.test(en.sections[9].body) && /85 °C/.test(uk.sections[1].body) && /20 °C/.test(uk.sections[1].body) && /101/.test(uk.sections[9].body) && /112/.test(uk.sections[9].body), 'числа 85 °C, 20 °C (відступи) і 101, 112 (пожежа в димоході) є в обох мовах на своїх місцях');
     ok(/\bCO\b/.test(en.sections[4].title) && /\bCO\b/.test(uk.sections[4].title) && /fire and building codes/.test(en.sections[1].body) && /пожежними та будівельними нормами/.test(uk.sections[1].body), 'EN/UK: розділ «Повітря і CO» і загальне «чинні пожежні та будівельні норми» у відступах');
   }
@@ -229,7 +232,7 @@ import * as TH from '../js/thresholds.js';
   {
     // \b з кирилицею не працює (напр. «ДСТУ» зловило б «Відступи»), тож кириличні назви обкладено lookaround-ами.
     const NORM_NAMES_S = /(?<![\p{L}])(?:СНиП|СНіП|ДБН|ДСТУ|ГОСТ)(?![\p{L}])|\b(?:SNiP|NFPA|DBN)\b|\bISO\b|\bEN\s?\d/iu;
-    const all = ['uk', 'en'].flatMap((l) => textsOf(SAFETY_TXT[l])).concat([SAFETY_DXF_NOTE, ...['uk', 'en'].map((l) => String(SF.safetyHtml(l))), ...['uk', 'en'].map((l) => SF.safetyPlainText(l))]);
+    const all = ['uk', 'en'].flatMap((l) => textsOf(SAFETY_TXT[l])).concat([SAFETY_DXF_NOTE, SAFETY_DXF_UNTESTED, ...['uk', 'en'].map((l) => String(SF.safetyHtml(l))), ...['uk', 'en'].map((l) => SF.safetyPlainText(l))]);
     const named = all.filter((s) => NORM_NAMES_S.test(s));
     ok(named.length === 0 && ['NFPA 211', 'ДБН В.2.5-67', 'снип 41-01', 'ДСТУ 4000', 'ГОСТ 1', 'EN 13240', 'ISO 2768'].every((s) => NORM_NAMES_S.test(s)) && !NORM_NAMES_S.test('Відступи до горючого: чинними в Україні пожежними та будівельними нормами'), 'у тексті безпеки (uk, en, HTML, простий текст, DXF) немає назв нормативних документів, лише загальне «чинні пожежні та будівельні норми»', JSON.stringify(named.map((s) => s.slice(0, 60))));
   }
@@ -237,9 +240,9 @@ import * as TH from '../js/thresholds.js';
   // (5) Структура і простий текст з js/safety.js.
   {
     const d = SF.safetyData('uk');
-    ok(d.heading === APPROVED_UK.heading && d.shortLine === APPROVED_UK.shortLine && d.sharedExtra === APPROVED_UK.sharedExtra && d.importedExtra === APPROVED_UK.importedExtra && d.statusTitle === APPROVED_UK.statusTitle && d.status === APPROVED_UK.status
+    ok(d.heading === APPROVED_UK.heading && d.shortLine === APPROVED_UK.shortLine && d.untested === APPROVED_UK.untested && d.sharedExtra === APPROVED_UK.sharedExtra && d.importedExtra === APPROVED_UK.importedExtra && d.statusTitle === APPROVED_UK.statusTitle && d.status === APPROVED_UK.status
       && d.sections.length === 11 && d.sections.every((s, i) => s.n === i + 1 && s.title === APPROVED_UK.sections[i].title && s.body === APPROVED_UK.sections[i].body), 'safetyData(uk): структура з нумерацією 1..11 і затвердженим текстом');
-    ok(SF.safetyData('xx').shortLine === APPROVED_UK.shortLine && SF.safetyData().heading === APPROVED_UK.heading && SF.safetyShortLine('en') === SAFETY_TXT.en.shortLine, 'safetyData/safetyShortLine: невідома мова -> українська, en віддає англійський текст');
+    ok(SF.safetyData('xx').shortLine === APPROVED_UK.shortLine && SF.safetyData().heading === APPROVED_UK.heading && SF.safetyShortLine('en') === SAFETY_TXT.en.shortLine && SF.safetyUntested('xx') === APPROVED_UK.untested && SF.safetyUntested('en') === SAFETY_TXT.en.untested, 'safetyData/safetyShortLine/safetyUntested: невідома мова -> українська, en віддає англійський текст');
     const plain = SF.safetyPlainText('uk');
     ok(plain.startsWith(`${APPROVED_UK.heading}\n\n${APPROVED_UK.statusTitle}\n${APPROVED_UK.status}\n\n1. ${APPROVED_UK.sections[0].title}\n${APPROVED_UK.sections[0].body}`) && plain.includes(`11. ${APPROVED_UK.sections[10].title}\n${APPROVED_UK.sections[10].body}`) && !/<|&[a-z#]/.test(plain), 'safetyPlainText: заголовок, статус, розділи «N. Назва» з тілами дослівно, без розмітки');
   }
@@ -250,12 +253,12 @@ import * as TH from '../js/thresholds.js';
       const d = SAFETY_TXT[lang];
       const ui = SF.safetyHtml(lang), pr = SF.safetyPrintHtml(lang);
       const uiS = String(ui), prS = String(pr);
-      const hasAll = (s) => textsOf(d).filter((x) => ![d.shortLine, d.sharedExtra, d.importedExtra].includes(x)).every((x) => s.includes(esc(x)));
+      const hasAll = (s) => textsOf(d).filter((x) => ![d.shortLine, d.untested, d.sharedExtra, d.importedExtra].includes(x)).every((x) => s.includes(esc(x)));
       ok(isSafeHtml(ui) && isSafeHtml(pr) && hasAll(uiS) && hasAll(prS), `${lang}: безпечний HTML екрана й друку містить заголовок, статус і всі 11 розділів (екрановані)`);
       ok((uiS.match(/<li>/g) || []).length === 11 && (prS.match(/<li>/g) || []).length === 11 && /<ol class="safety-list">/.test(uiS) && uiS.startsWith('<h2 class="safety-h">') && prS.includes('<h2 class="safety-h">'), `${lang}: 11 пунктів нумерованого списку; заголовок h2 (над ним лише h1) і на екрані, і у звіті`);
       ok(prS.startsWith('<section class="safety-print" style="page-break-before:always;break-before:page">') && prS.endsWith('</section>') && !uiS.includes('page-break'), `${lang}: друк - окрема сторінка (розрив сторінки в самому елементі), екранний блок без розриву`);
       ok(!/[<>]/.test(uiS.replace(/<\/?(h[23]|p|b|br|ol|li|section)\b[^>]*>/g, '')) && !/[<>]/.test(prS.replace(/<\/?(h[23]|p|b|br|ol|li|section)\b[^>]*>/g, '')), `${lang}: у HTML лише дозволені теги, дані без сирих < >`);
-      ok(String(SF.safetyShortPrintHtml(lang)).includes(esc(d.shortLine)) && /^<p class="safety-short" style="[^"<>]*">/.test(String(SF.safetyShortPrintHtml(lang))), `${lang}: короткий рядок для друку - один абзац зі стилями й екранованим текстом`);
+      ok(String(SF.safetyShortPrintHtml(lang)).endsWith(`>${esc(d.shortLine)}<br><b>${esc(d.untested)}</b></p>`) && /^<p class="safety-short" style="[^"<>]*">/.test(String(SF.safetyShortPrintHtml(lang))), `${lang}: короткий рядок і «ще не перевірено» для друку - один абзац зі стилями й екранованим текстом`);
     }
     ok(String(SF.safetyHtml('uk')).includes('З&#39;ясуйте') && !String(SF.safetyHtml('uk')).includes("З'ясуйте"), 'апостроф у тексті екранується (&#39;), а не лишається сирим');
     // XSS: ворожі дані в будь-якому полі структури не стають розміткою.
@@ -276,11 +279,11 @@ import * as TH from '../js/thresholds.js';
         ok(lines.every((l) => l.length > 0 && l.length <= w) && lines.join(' ') === short, `wrapText(${lang}, ${w}): кожен рядок ≤ ${w}, склеєні рядки дорівнюють тексту без втрат`, JSON.stringify(lines.map((l) => l.length)));
       }
       const lines = SF.safetyShortLines(lang);
-      ok(SF.SAFETY_SVG_MAX_CHARS === 140 && lines.length === 2 && lines.every((l) => l.includes(' ') && l.length <= SF.SAFETY_SVG_MAX_CHARS), `safetyShortLines(${lang}): 2 вирівняні рядки без «сироти» з одного слова`, JSON.stringify(lines.map((l) => l.length)));
+      ok(SF.SAFETY_SVG_MAX_CHARS === 140 && lines.length === 3 && lines[2] === SAFETY_TXT[lang].untested && lines.every((l) => l.includes(' ') && l.length <= SF.SAFETY_SVG_MAX_CHARS), `safetyShortLines(${lang}): 2 вирівняні рядки без «сироти» з одного слова і під ними «ще не перевірено»`, JSON.stringify(lines.map((l) => l.length)));
     }
   }
 
-  // (8) SVG-креслення: футер із коротким рядком мовою lang під штампом, viewBox розширено, без накладання.
+  // (8) SVG-креслення: футер із коротким рядком і «ще не перевірено» мовою lang під штампом, viewBox розширено, без накладання.
   {
     const mk = (f) => { const c = normalizeConfig(clone(defaultConfig)); f(c); return designInternals(c); };
     const cases = {
@@ -299,7 +302,7 @@ import * as TH from '../js/thresholds.js';
       if (!foot) { bad.push(`${name}/${lang}:no-footer`); continue; }
       const texts = [...foot[1].matchAll(/<text x="(\d+)" y="([\d.]+)"[^>]*>([^<]*)<\/text>/g)];
       const joined = texts.map((m) => unesc(m[3])).join(' ');
-      if (joined !== SAFETY_TXT[lang].shortLine) bad.push(`${name}/${lang}:text`);
+      if (joined !== `${SAFETY_TXT[lang].shortLine} ${SAFETY_TXT[lang].untested}`) bad.push(`${name}/${lang}:text`);
       if (/&(?!amp;|lt;|gt;)|[<>]/.test(texts.map((m) => m[3]).join(''))) bad.push(`${name}/${lang}:xml`);
       lineCounts[lang].add(texts.length);
       const [vw, vh] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
@@ -377,26 +380,29 @@ import * as TH from '../js/thresholds.js';
     const iPhys = htmlSrc.indexOf('id="physics"'), iKpi = htmlSrc.indexOf('<div class="kpi">');
     const iShort = htmlSrc.indexOf('id="safetyShort"'), iBlock = htmlSrc.indexOf('id="safetyBlock"');
     const before = htmlSrc.slice(0, iShort);
-    ok(iPhys > 0 && iKpi > iPhys && iShort > iKpi && iShort < iBlock && /<ul id="warnings"><\/ul>\n  <\/div><\/details>\n\n  <div class="safety-short" id="safetyShort" role="note"><\/div>\n\n  <details id="safetyBlock">/.test(htmlSrc)
-      && (before.match(/<details\b/g) || []).length === (before.match(/<\/details>/g) || []).length, 'index.html: короткий рядок стоїть одразу під розділом «Розрахунок», поза будь-яким згортуваним елементом (видно й при згорнутому розділі), перед блоком «Монтаж і безпека», без вшитого тексту');
+    ok(iPhys > 0 && iKpi > iPhys && iShort > iKpi && iShort < iBlock && /<ul id="warnings"><\/ul>\n  <\/div><\/details>\n\n  <div class="safety-short" role="note"><p id="safetyShort"><\/p><p id="safetyUntested"><\/p><\/div>\n\n  <details id="safetyBlock">/.test(htmlSrc)
+      && (before.match(/<details\b/g) || []).length === (before.match(/<\/details>/g) || []).length, 'index.html: короткий рядок і «ще не перевірено» стоять одразу під розділом «Розрахунок», поза будь-яким згортуваним елементом (видно й при згорнутому розділі), перед блоком «Монтаж і безпека», без вшитого тексту');
     ok(htmlSrc.indexOf('id="safetyShort"') === htmlSrc.lastIndexOf('id="safetyShort"') && iShort > htmlSrc.indexOf('id="warnings"') && htmlSrc.indexOf('data-i18n="calcNote"') < htmlSrc.indexOf('id="warnings"'), 'index.html: короткий рядок один, після списку попереджень розділу; calcNote лишається поруч із KPI всередині розділу');
     ok(/<details id="safetyBlock"><summary data-i18n="secSafety">Монтаж і безпека<\/summary><div class="body" id="safetyFull"><\/div><\/details>/.test(htmlSrc) && !/<details id="safetyBlock"[^>]*\bopen\b/.test(htmlSrc) && htmlSrc.indexOf('id="safetyBlock"') > htmlSrc.indexOf('data-i18n="secPhys"') && htmlSrc.indexOf('id="safetyBlock"') < htmlSrc.indexOf('data-i18n="secValidation"'), 'index.html: блок «Монтаж і безпека» - details/summary, за замовчуванням згорнутий, одразу після блоку фізики');
     ok(/\.safety-print li\{[^}]*break-inside:avoid/.test(UI), 'друк: пункт інструкції не розривається між сторінками');
-    ok(/safetyShortLines\(lang\)/.test(bomSrc) && /safetyDxfNote\(\)/.test(bomSrc) && /'8', layer/.test(bomSrc) && /\['999', note,/.test(bomSrc), 'bom.js: SVG бере короткий рядок, DXF - нотатку з js/safety.js (999-коментар і шар NOTE)');
+    ok(/safetyShortLines\(lang\)/.test(bomSrc) && /safetyDxfNotes\(\)/.test(bomSrc) && /'8', layer/.test(bomSrc) && /notes\.flatMap\(\(s\) => \['999', s\]\), \.\.\.head/.test(bomSrc), 'bom.js: SVG бере короткий рядок, DXF - нотатку з js/safety.js (999-коментар і шар NOTE)');
     ok(/\.safety-short\{/.test(cssSrc) && /#safetyFull\{[^}]*overflow-wrap:anywhere/.test(cssSrc) && /#notices \.notice\.warn\{/.test(cssSrc) && /#notices \.notice\{max-height:40vh;overflow-y:auto\}/.test(cssSrc), 'CSS: стилі короткого рядка, блоку, попереджувального повідомлення й обмеження висоти (телефон)');
     // Єдине джерело: жоден фрагмент тексту безпеки (≥ 40 символів) не повторений поза i18n.js - у js, HTML, CSS і документах.
     const scanned = [...JS_FILES.filter((f) => f !== 'js/i18n.js'), 'index.html', 'css/styles.css', 'README.md', 'REPORT.md', 'AGENTS.md'];
-    const frags = ['uk', 'en'].flatMap((l) => textsOf(SAFETY_TXT[l]).filter((s) => s.length >= 40).map((s) => s.slice(0, 40))).concat([APPROVED_DXF_NOTE.slice(0, 30)]);
+    const frags = ['uk', 'en'].flatMap((l) => textsOf(SAFETY_TXT[l]).filter((s) => s.length >= 40).map((s) => s.slice(0, 40))).concat([APPROVED_DXF_NOTE.slice(0, 30), APPROVED_DXF_UNTESTED.slice(0, 30)]);
     const dup = [];
     for (const f of scanned) { const src = readApp(f); for (const fr of frags) if (src.includes(fr)) dup.push(`${f}: ${fr}`); }
-    ok(frags.length >= 20 && dup.length === 0, 'текст безпеки (uk, en, нотатка DXF) живе лише в js/i18n.js: ні в інших js, ні в index.html, CSS, README, REPORT, AGENTS немає його копій', JSON.stringify(dup.slice(0, 3)));
+    // Сторінки з текстами беруть інструкцію з js/safety.js; «ще не перевірено» в їхніх реченнях звіряє pages.test.js.
+    const own = ['uk', 'en'].map((l) => SAFETY_TXT[l].untested.slice(0, 40));
+    for (const f of PAGE_FILES) { const src = readApp(f); for (const fr of frags) if (src.includes(fr) && !own.includes(fr)) dup.push(`${f}: ${fr}`); }
+    ok(frags.length >= 20 && dup.length === 0, 'текст безпеки (uk, en, нотатка DXF) живе лише в js/i18n.js: ні в інших js, ні в index.html, CSS, сторінках, README, REPORT, AGENTS немає його копій', JSON.stringify(dup.slice(0, 3)));
     const safetySrc = readApp('js/safety.js');
     ok(!/\b(document|window|localStorage|navigator)\b/.test(safetySrc.replace(/\/\/.*$/gm, '')) && !/\braw\(/.test(safetySrc.replace(/\/\/.*$/gm, '')), 'js/safety.js: без DOM і без raw() (імпортується в node, розмітка лише через html``)');
     // Рішення власника: CSV (BOM і журнал Test Burn) та JSON-експорт НЕ чіпати (ризик для Excel та імпорту). Фіксуємо це:
     // у них немає тексту безпеки (сам файл JSON і CSV журналу перевіряє браузер).
     const cfgS = designInternals(normalizeConfig(clone(defaultConfig)));
     const csvs = ['uk', 'en'].map((l) => bomToCsv(buildBOM(cfgS, null, l), l));
-    ok(csvs.every((c, i) => !c.includes(SAFETY_TXT[['uk', 'en'][i]].shortLine.slice(0, 40)) && !c.includes(SAFETY_TXT[['uk', 'en'][i]].sharedExtra.slice(0, 30)) && !c.includes(SAFETY_TXT[['uk', 'en'][i]].importedExtra.slice(0, 30))), 'CSV деталей без тексту безпеки (рішення власника: не чіпати)');
+    ok(csvs.every((c, i) => !c.includes(SAFETY_TXT[['uk', 'en'][i]].shortLine.slice(0, 40)) && !c.includes(SAFETY_TXT[['uk', 'en'][i]].untested.slice(0, 30)) && !c.includes(SAFETY_TXT[['uk', 'en'][i]].sharedExtra.slice(0, 30)) && !c.includes(SAFETY_TXT[['uk', 'en'][i]].importedExtra.slice(0, 30))), 'CSV деталей без тексту безпеки (рішення власника: не чіпати)');
   }
 
   // (12) Документи.
