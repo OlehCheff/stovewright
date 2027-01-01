@@ -8,6 +8,7 @@
 // передньої поперечної труби й виходить РІВНО ВНИЗ крізь отвори в її нижній грані. Низький край бафля - біля задньої
 // стінки, високий - до дверцят; гази обходять його спереду. Плита не приварена: на поличках рами лежать вільні
 // половинки (сталь + легка цегла), які виймаються крізь дверцята, тож труба й верх бафля чистяться знизу.
+import { SIZING } from './estimates.js';
 import { shellLipCm, stainlessStrain, ceilTo, DESIGN_TEMP_C } from './production.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -90,9 +91,9 @@ export function frameHoleRow(cfg, count, diaCm) {
   const rows = n > perRowMax ? 2 : 1, perRow = Math.ceil(n / rows);
   return { count: n, rows, perRow, pitchCm: Math.floor(spanMax / Math.max(1, perRow - 1) * 10 + 1e-6) / 10 };
 }
-export function sizeFrameHoles(cfg, areaPerLiterCm2) {
+export function sizeFrameHoles(cfg) {
   const dia = BAFFLE_FRAME.holeDiaCm;
-  const want = Math.max(8, Math.round(frameFireboxLiters(cfg) * areaPerLiterCm2 / (Math.PI * dia * dia / 4)));
+  const want = Math.max(8, Math.round(frameFireboxLiters(cfg) * SIZING.baffleCm2PerL / (Math.PI * dia * dia / 4)));
   return { holeCount: frameHoleRow(cfg, want, dia).count, holeDiameterCm: dia };
 }
 
@@ -201,7 +202,7 @@ export function frameLiningLayout(cfg) {
 // Де стоїть рама на цій печі: висота біля задньої стінки, нахил і прохід спереду. Оптимізатор тут не потрібен:
 // форму задає конструкція, а не перебір (optimizeConfig повертає рівно цього кандидата).
 // rearCollarR - радіус коміра заднього виходу: рама опускається так, щоб комір став над її заднім краєм.
-export function frameBaffleDesign(cfg, areaPerLiterCm2, rearCollarR = 0) {
+export function frameBaffleDesign(cfg, rearCollarR = 0) {
   const F = BAFFLE_FRAME, b = body(cfg);
   const edge = r1(b.innerD * F.coverShare), a = F.slopeDeg * RAD;
   const c = { ...cfg, baffle: { ...cfg.baffle, type: 'frame', angleDeg: -F.slopeDeg, frontGapCm: r1(b.innerD - edge) }, secondaryAir: { ...cfg.secondaryAir } };
@@ -212,7 +213,7 @@ export function frameBaffleDesign(cfg, areaPerLiterCm2, rearCollarR = 0) {
     let y = b.h - b.steelT - Math.max(F.topClearMinCm, b.h * F.topClearShare) - edge * Math.tan(a) - T * Math.cos(a);
     if (rearCollarR > 0) y = Math.min(y, b.h - b.steelT - 2 * rearCollarR - frameRearRise(a, Math.max(T, F.stripTCm + F.trayPlateTCm + brickT)));
     c.baffle.heightCm = clamp(Math.floor(y * 2 + 1e-6) / 2, 20, 120);
-    Object.assign(c.secondaryAir, sizeFrameHoles(c, areaPerLiterCm2));
+    Object.assign(c.secondaryAir, sizeFrameHoles(c));
     next = frameTubeCm(Math.PI * F.holeDiaCm ** 2 / 4 * c.secondaryAir.holeCount);
     if (next <= T) break;
   }

@@ -50,7 +50,7 @@ export const STR = {
     flueRoute: 'Куди йде димохід', routeUp: 'Над піччю (через стелю)', routeWall: 'У стінний димохід позаду',
     connectorLength: 'Горизонтальний патрубок', outletRecommended: 'Рекомендовано',
     roomPipeGain: 'Тепло патрубка в кімнату',
-    washAsSecondary: 'Повітря на скло теж допалює дим', tertiaryEnabled: 'Третинне повітря', tertiaryHoles: 'Отворів третинного повітря', catalystEnabled: 'Каталізатор (стільник)', catalystLightoff: 'Поріг займання каталізатора — фіксована оцінка (не регулюється): температура зони горіння в моделі завжди вища за нього, тож на результат він не впливає',
+    tertiaryEnabled: 'Третинне повітря', tertiaryHoles: 'Отворів третинного повітря', catalystEnabled: 'Каталізатор (стільник)', catalystLightoff: 'Поріг займання каталізатора — фіксована оцінка (не регулюється): температура зони горіння в моделі завжди вища за нього, тож на результат він не впливає',
     secStatus: 'Вторинне горіння', secActive: 'активне', secInactive: 'не активне', equivRatio: 'Надлишок повітря λ (Φ)', exitFlueTemp: 'T газу на виході з димоходу — модельна оцінка', tertiaryAreaLbl: 'Третинне повітря: площа отворів',
     bottomIntake: 'Нижній вхід повітря бафля (повзун спереду)',
     intakeAreaLbl: 'Нижній вхід: відкрито / повна', intakePathLbl: 'Повітря бафля: шлях (послідовно)',
@@ -188,7 +188,7 @@ export const STR = {
     flueRoute: 'Chimney route', routeUp: 'Above the stove (through ceiling)', routeWall: 'Into a wall chimney behind',
     connectorLength: 'Horizontal connector', outletRecommended: 'Recommended',
     roomPipeGain: 'Connector heat to room',
-    washAsSecondary: 'Air-wash as secondary air', tertiaryEnabled: 'Tertiary air', tertiaryHoles: 'Tertiary holes', catalystEnabled: 'Catalyst (honeycomb)', catalystLightoff: 'Catalyst light-off threshold is a fixed estimate (not adjustable): the model combustion-zone temperature is always above it, so it does not change the result',
+    tertiaryEnabled: 'Tertiary air', tertiaryHoles: 'Tertiary holes', catalystEnabled: 'Catalyst (honeycomb)', catalystLightoff: 'Catalyst light-off threshold is a fixed estimate (not adjustable): the model combustion-zone temperature is always above it, so it does not change the result',
     secStatus: 'Secondary combustion', secActive: 'active', secInactive: 'inactive', equivRatio: 'Excess air λ (Φ)', exitFlueTemp: 'Gas temp. at the flue outlet — model estimate', tertiaryAreaLbl: 'Tertiary area',
     bottomIntake: 'Bottom secondary intake (front slider)',
     intakeAreaLbl: 'Bottom intake: open / full', intakePathLbl: 'Secondary: path (in series)',
@@ -485,7 +485,7 @@ export const WARN_TXT = {
     OVERHEAT_RISK: `Перегрів: висока потужність при сталі ≤${STEEL_THIN_MM} мм.`,
     INEFFICIENT_MODE: `Неефективний режим: ККД < ${EFFICIENCY_LOW_PCT}%.`,
     DIRTY_GLASS: 'Закопчення скла: вузька щілина повітря на скло при сильному полум’ї.',
-    DRAFT_WEAK: (pa) => `Слабка тяга (${pa} Па): збільшіть висоту/Ø димоходу або інтенсивність.`,
+    DRAFT_WEAK: (pa) => `Слабка тяга (${pa} Па): збільште висоту/Ø димоходу або інтенсивність.`,
     BAFFLE_GAP: 'Великий передній зазор бафля — гази йдуть повз догорання.',
     STARTUP_LONG: 'Розпал із довгим горінням — перевірте подачу повітря.',
     SECONDARY_RESTRICTED: 'Замала площа отворів бафля для обʼєму топки.',
@@ -495,7 +495,7 @@ export const WARN_TXT = {
     AIRWASH_JETS: 'Повітря на скло може йти струменями: розширте його щілину або прикрийте його заслінку.',
     AIRWASH_LOW: 'Недостатнє покриття скла повітряною завісою.',
     // Тексти з температурою несуть позначку джерела: це модельна оцінка (кластер L; тест звіряє всі тексти з «°C»).
-    STEEL_OVERHEAT: (c) => `Корпус ~${c}°C (модельна оцінка) при сталі ≤${STEEL_THIN_MM} мм: збільшіть ізоляцію або товщину сталі.`,
+    STEEL_OVERHEAT: (c) => `Корпус ~${c}°C (модельна оцінка) при сталі ≤${STEEL_THIN_MM} мм: збільште ізоляцію або товщину сталі.`,
     // Друге речення: модель не переносить вологість на ризик креозоту (T виходу газів із вологістю не падає; рішення власника
     // не змінювати фізику), тож попередження прямо каже, що в реальності це не так. Без цифр; той самий текст — у physics-model.js.
     WET_WOOD: (m) => `Вологість ${m}% знижує температуру допалювання та ККД. Модель не переносить вологість на ризик креозоту: у реальності вологі дрова креозоту додають.`,

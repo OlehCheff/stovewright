@@ -1,4 +1,5 @@
 // woodstove2 — централізований конфіг, міграція, валідація
+import { AIR, CALIBRATION, SIZING } from './estimates.js';
 import { shellLipCm, shellWeldA } from './production.js';
 import {
   isFrameBaffle, isTubeDoor, BAFFLE_FRAME, FRAME_CHECKED_CM, FRAME_CHECKED_DOOR_CM, FRAME_CHECKED_BAFFLE, FRAME_CHECKED_STEEL_MM, FRAME_CHECKED_BRICK_CM, FRAME_CHECKED_TOL, TUBE_DOOR, hearthTopCm, baffleEffectiveHeightCm, frameFireboxLiters,
@@ -12,24 +13,14 @@ export {
 export const STORAGE_KEY = 'woodstove2ConfigV1';
 export const LEGACY_KEYS = ['woodstove1ConfigV2', 'woodstove1Config'];
 
-// fillFactor — частка МАКСИМАЛЬНОЇ закладки (liters·0.12·0.9), яку рекомендує режим.
-// ОЦІНКА, а не вимір: за наміром (неспадний патерн) — start-up це розпалювання
-// (≈0.3 від максимальної), low/medium/high — звичайна закладка ≈0.65, overnight —
-// повніша (0.70: на ніч топку набивають щільніше, ніж на день). Значення підібрані
-// так, щоб час горіння ПОВНОЇ закладки (burn = energy/power, без множників режиму,
-// потужність — з положень слайдерів режиму через fuelBedAir, physics-model.js)
-// вкладався в типові межі: start-up 0.7–1.2 год, high 1.5–2.5, medium 3–4.5,
-// low 5–7, overnight 8–12 (на плато тяги burn ≈ 2.6·fillFactor/fuelBedAir). Смуги —
-// для здорової тяги: на слабкій (мала піч або повільний режим на холодній трубі,
-// охолодження труби ∝ 1/витрата газу) потужність нижча, а горіння довше — REPORT §7.
-// Раніше overnight (0.60) був МЕНШИМ за medium — артефакт подвійного кодування
-// суворості режиму (слайдери + powerFactor), тепер його нема; див. REPORT §7.
+// Режими: положення заслінок, щілина повітря на скло й полум'я (від них - потужність), колір вогню в 3D. Розмір закладки й
+// поправка ККД режиму - MODE у estimates.js.
 export const OPERATION_PRESETS = {
-  'start-up':  { primaryAirOpenPct: 95, secondaryAirPct: 85, airWashGapCm: 2.4, airWashIntakePct: 85, flameIntensity: 1.0,  flameColor: 0xffb347, fillFactor: 0.30 },
-  'low':       { primaryAirOpenPct: 28, secondaryAirPct: 35, airWashGapCm: 1.2, airWashIntakePct: 55, flameIntensity: 0.35, flameColor: 0xff8844, fillFactor: 0.65 },
-  'medium':    { primaryAirOpenPct: 52, secondaryAirPct: 55, airWashGapCm: 1.4, airWashIntakePct: 60, flameIntensity: 0.62, flameColor: 0xffa04d, fillFactor: 0.65 },
-  'high':      { primaryAirOpenPct: 82, secondaryAirPct: 78, airWashGapCm: 2.0, airWashIntakePct: 80, flameIntensity: 0.88, flameColor: 0xffc261, fillFactor: 0.65 },
-  'overnight': { primaryAirOpenPct: 15, secondaryAirPct: 24, airWashGapCm: 0.8, airWashIntakePct: 30, flameIntensity: 0.22, flameColor: 0xff6a33, fillFactor: 0.70 },
+  'start-up':  { primaryAirOpenPct: 95, secondaryAirPct: 85, airWashGapCm: 2.4, airWashIntakePct: 85, flameIntensity: 1.0,  flameColor: 0xffb347 },
+  'low':       { primaryAirOpenPct: 28, secondaryAirPct: 35, airWashGapCm: 1.2, airWashIntakePct: 55, flameIntensity: 0.35, flameColor: 0xff8844 },
+  'medium':    { primaryAirOpenPct: 52, secondaryAirPct: 55, airWashGapCm: 1.4, airWashIntakePct: 60, flameIntensity: 0.62, flameColor: 0xffa04d },
+  'high':      { primaryAirOpenPct: 82, secondaryAirPct: 78, airWashGapCm: 2.0, airWashIntakePct: 80, flameIntensity: 0.88, flameColor: 0xffc261 },
+  'overnight': { primaryAirOpenPct: 15, secondaryAirPct: 24, airWashGapCm: 0.8, airWashIntakePct: 30, flameIntensity: 0.22, flameColor: 0xff6a33 },
 };
 
 // Серія WS-1…WS-10 — градація готових моделей за ПОТУЖНІСТЮ в режимі medium
@@ -39,16 +30,16 @@ export const OPERATION_PRESETS = {
 // 1.24 / 1.67 / 2.24 / 3.05 / 4.06 / 5.52 / 7.51 / 10.0 / 13.6 / 18.4 кВт.
 // WS-6 навмисно дорівнює defaultConfig (габарити/матеріали/дверцята нижче — ті самі
 // числа, що й у defaultConfig): це те, чим раніше був пресет 'standard'; його 5.52 кВт
-// лишились незмінними крізь усі кроки фізики v5 (POWER_KW_PER_L переякорено саме під них).
+// лишились незмінними крізь усі кроки фізики v5 (BED.kwPerL підігнано саме під них).
 // nominalKw — потужність medium ТАК, ЯК ЇЇ ПОКАЗУЄ UI після «Застосувати»
 // (applyModelPreset + applyModePreset + designInternals), бо саме цю цифру
-// називає підпис пресета; тест 66 тримає її в ±2 %. Сам patch (без
+// називає підпис пресета; тест 66 (design.test.js) тримає її в ±2 %. Сам patch (без
 // designInternals) дає на −1.5…+0.8 % інше число (λ залежить від площі
 // secondary-отворів, а designInternals перераховує їх за об'ємом топки): його
 // тест тримає в ±5 %.
 // Як підібрано габарити (перепін після кроків «повітря ложа», охолодження труби й
-// тайбрейка бафля): потужність medium ∝ об'єму топки (physics-model.js:
-// POWER_KW_PER_L · fuelBedAir, без обрізання за розміром; ≈0.056 кВт/л), тож цільові
+// тайбрейка бафля): потужність medium ∝ об'єму топки (estimates.js:
+// BED.kwPerL · повітря ложа, без обрізання за розміром; ≈0.056 кВт/л), тож цільові
 // об'єми топки — 21.8 / 29.3 / 39.5 / 53.8 / 71.9 / 97.9 / 133.5 / 178.5 / 243.6 / 328.7 л.
 // Для кожної моделі (крім WS-6) ширина × глибина × висота взяті з тих, що дають цей
 // об'єм і лежать найближче до плавної кривої «габарит від об'єму» старої серії, з
@@ -135,7 +126,7 @@ export const MODEL_PRESETS = {
       // піч залежно від того, що застосовували перед ним). Тому ws6 = defaultConfig і тут.
       chimney: { diameterCm: 17.5, heightCm: 130 },
       combustion: {
-        washAsSecondary: true,
+        washAsSecondary: true, // галочки на панелі більше немає: вона нічого не міняла. Поле лишилося для старих посилань і файлів
         tertiary: { enabled: false, holeCount: 8, holeDiameterCm: 0.5 },
         catalyst: { enabled: false, lightoffC: 260 },
       },
@@ -209,7 +200,7 @@ export const defaultConfig = {
   dimensions: { widthCm: 70, depthCm: 55, heightCm: 95, legHeightCm: 15 },
   materials: { steelThicknessMm: 5, firebrickThicknessCm: 4 },
   // outlet/route/connectorLengthCm — див. rearOutletLayout нижче й
-  // OUTLET_TURNS у physics-model.js. Значення за замовчуванням дорівнює
+  // FLUE.turns у estimates.js. Значення за замовчуванням дорівнює
   // переможцю compareOutlets на цій самій печі (закріплено тестом 40):
   // маршрут «над піччю» → верхній вихід без зайвих поворотів.
   chimney: { diameterCm: 15, heightCm: 120, outlet: 'top', route: 'up', connectorLengthCm: 30 },
@@ -219,7 +210,7 @@ export const defaultConfig = {
   // holeCount/holeDiameterCm — підібрані під топку ЦІЄЇ Ж печі тим самим
   // правилом, що й autodesign (sizeSecondaryHoles): 46×Ø5 мм ≈ 9.0 см².
   // Було 10×Ø7 мм, а autodesign ставив 15×Ø3 мм ≈ 1.06 см² — 2.7 % площі всіх
-  // входів повітря (див. SECONDARY_AREA_PER_LITER_CM2 нижче).
+  // входів повітря (див. SIZING.baffleCm2PerL в estimates.js).
   // bottomIntake — нижній вхід secondary (канал під днищем + повзун спереду);
   // manifoldHeightCm — висота профілю цього каналу.
   secondaryAir: {
@@ -255,7 +246,7 @@ export const defaultConfig = {
   // type: 'strip' - рама зі смуги; 'tube' - рама з труби 40×40×3, скло з боку печі, дверцята опущено до поду.
   door: { type: 'strip', widthCm: 42, heightCm: 38, preferredWidthCm: 42, preferredHeightCm: 38, frameThicknessCm: 3, glassInsetCm: 2, glass: true, openAngleDeg: 70, hingeSide: 'left', isOpen: false },
   camera: { fov: 50, distance: 270, targetY: 60 },
-  calibration: { enabled: false, damping: 0.75, globalScale: 1, modeScale: {}, samples: 0, updated: null, excludeStartUp: true, modelVersion: null },
+  calibration: { enabled: false, damping: CALIBRATION.damping, globalScale: 1, modeScale: {}, samples: 0, updated: null, excludeStartUp: true, modelVersion: null },
   room: { purpose: 'room', inputMode: 'area', volumeM3: 60, areaM2: 22, ceilingM: 2.7 },
   colors: {
     steel: '#3a3d43', steelRoughness: 0.34, steelMetalness: 0.78,
@@ -449,7 +440,7 @@ export function normalizeConfig(cfg) {
   // лише явним false — пошкоджений конфіг не має мовчки лишати піч без нього.
   cfg.secondaryAir.bottomIntake = cfg.secondaryAir.bottomIntake !== false;
 
-  cfg.airWash.gapCm = clamp(+cfg.airWash.gapCm || 1.4, 0.5, 3);
+  cfg.airWash.gapCm = clamp(+cfg.airWash.gapCm || 1.4, 0.5, AIR.washGapMaxCm);
   cfg.airWash.intakePct = clamp(safeNum(cfg.airWash.intakePct, 60), 0, 100);
   cfg.airWash.slotWidthPct = clamp(+cfg.airWash.slotWidthPct || 94, 40, 100);
   cfg.airWash.channelWidthCm = clamp(+cfg.airWash.channelWidthCm || 4, 2, 10);
@@ -507,7 +498,7 @@ export function normalizeConfig(cfg) {
 
   cfg.calibration ??= {};
   cfg.calibration.enabled = Boolean(cfg.calibration.enabled);
-  cfg.calibration.damping = clamp(safeNum(cfg.calibration.damping, 0.75), 0, 1);
+  cfg.calibration.damping = clamp(safeNum(cfg.calibration.damping, CALIBRATION.damping), 0, 1);
   cfg.calibration.globalScale = clamp(+cfg.calibration.globalScale || 1, 0.5, 2);
   // modeScale: лише відомі режими й скінченні числа в межах +-20 % (як у calibrateFromLog).
   // Довільні ключі потрапляли в innerHTML панелі калібрування (DOM-XSS через share-лінк).
@@ -515,7 +506,7 @@ export function normalizeConfig(cfg) {
   cfg.calibration.modeScale = {};
   for (const m of OPERATION_MODES) {
     const v = rawModeScale[m];
-    if (Object.hasOwn(rawModeScale, m) && typeof v === 'number' && Number.isFinite(v)) cfg.calibration.modeScale[m] = clamp(v, 0.8, 1.2);
+    if (Object.hasOwn(rawModeScale, m) && typeof v === 'number' && Number.isFinite(v)) cfg.calibration.modeScale[m] = clamp(v, CALIBRATION.modeMin, CALIBRATION.modeMax);
   }
   cfg.calibration.samples = clamp(Math.round(+cfg.calibration.samples || 0), 0, 100000);
   // Версія моделі, проти якої зроблено калібрування (null = невідомо: до версіювання).
@@ -646,7 +637,7 @@ export function rearOutletLayout(cfg) {
   const steelT = Math.min(steelMm / 10, w / 6, d / 6, h / 8);
   const refrT = clamp(safeNum(cfg?.thermal?.baffleRefractoryThicknessCm, 3), 0, 8);
   const chimR = (+cfg?.chimney?.diameterCm || 15) / 2;
-  const collarR = chimR * 1.08;
+  const collarR = collarRCm(chimR * 2);
   const innerD = Math.max(10, d - steelT * 2);
   const gap = Math.min(+cfg?.baffle?.frontGapCm || 6, innerD * 0.45);
   const baffleY = Math.max(steelT * 4, Math.min(h - steelT * 2, +cfg?.baffle?.heightCm || 58));
@@ -676,22 +667,13 @@ export function flueAxisZ(cfg) {
     return Math.max(-d * 0.2, -d / 2 + s + flueCollarLayout(+cfg.chimney.diameterCm).holeCm / 2 + 0.5);
   }
   const steelT = baffleFrameLayout(cfg).zRear + d / 2;
-  return -d / 2 + steelT + Math.max((d - steelT * 2) * BAFFLE_FRAME.flueShare, +cfg.chimney.diameterCm / 2 * 1.08 + 1.5);
+  return -d / 2 + steelT + Math.max((d - steelT * 2) * BAFFLE_FRAME.flueShare, collarRCm(+cfg.chimney.diameterCm) + 1.5);
 }
 
 // ---------------------------------------------------------------------------
 // SECONDARY: отвори поперечної труби під бафлем
 // ---------------------------------------------------------------------------
-// Площа вторинних отворів масштабується від ОБСЯГУ ТОПКИ: від нього ж залежить
-// швидкість горіння, а отже й витрата повітря. 0.082 см²/л дає на Standard
-// (топка ≈98 л) 8.0 см² — середина оцінки 6–10 см², яку дає баланс повітря:
-// ≈2 кг/год дров × 6 кг повітря/кг × λ 2.2 ≈ 26 кг/год ≈ 22 м³/год, з них
-// ~20 % крізь трубу secondary при ~1.6 м/с у отворі (решта — primary і
-// air-wash, який у моделі теж рахується як вторинне повітря).
-// Старе правило (1 % обсягу, стеля 4 см²) давало 15×Ø3 мм = 1.06 см², тобто
-// 2.7 % площі ВСІХ входів повітря. Через це повзунок повітря бафля рухав
-// у моделі λ 2.01→2.46 — залізо з такими отворами цього дати не могло.
-export const SECONDARY_AREA_PER_LITER_CM2 = 0.082;
+// Площа отворів - від об'єму топки (SIZING.baffleCm2PerL, estimates.js): від нього ж залежить, скільки треба повітря.
 // Свердла, якими це реально свердлять. Беремо НАЙМЕНШЕ, яким потрібна
 // кількість отворів ще влазить в один ряд: багато дрібних струменів
 // перемішують газ краще за кілька великих.
@@ -721,7 +703,7 @@ export const secondaryHoleSpanCm = (cfg) => Math.max(4, 2 * (secondaryChannelX(c
 // Підбір отворів під топку: найменше свердло, яким потрібна площа ще влазить
 // в один ряд; якщо не влазить і найбільшим — два ряди. spanCm - довжина, на якій стоять отвори.
 export function sizeSecondaryHoles(fireboxLiters, spanCm) {
-  const target = clamp(safeNum(fireboxLiters, 40) * SECONDARY_AREA_PER_LITER_CM2, 0.8, 60);
+  const target = clamp(safeNum(fireboxLiters, 40) * SIZING.baffleCm2PerL, 0.8, 60);
   const len = clamp(safeNum(spanCm, 60), 4, 140);
   const last = SECONDARY_DRILLS_CM[SECONDARY_DRILLS_CM.length - 1];
   let pick = { holeCount: 8, holeDiameterCm: last };
@@ -770,12 +752,11 @@ export const LEG_SIZE_CM = 5;   // профільна труба 50×50 (stove-b
 export const LEG_INSET_CM = 6;  // центр ніжки від краю корпусу
 // Механічний упор повзуна: нижче 20 % вторинне горіння задихається.
 export const INTAKE_MIN_STOP_PCT = 20;
-// Щілина = сталий множник від площі отворів. Мінімальної ширини НЕМАЄ
+// Щілина = сталий множник від площі отворів (SIZING.slotRatio). Мінімальної ширини НЕМАЄ
 // навмисно: у попередній специфікації поріг 1.5 см давав співвідношення
 // щілина/отвори 3.0 на compact і 1.5 на workshop, тобто однакові відсотки
 // повзуна означали різне на різних печах. При 1.5× щілина коштує ~17 % витрати
 // на повністю відкритому повзуні (послідовні опори ∝ 1/A²).
-export const INTAKE_SLOT_RATIO = 1.5;
 
 const rectOf = (cx, cz, sx, sz) => ({ x0: cx - sx / 2, x1: cx + sx / 2, z0: cz - sz / 2, z1: cz + sz / 2 });
 const rectsOverlap = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
@@ -826,6 +807,8 @@ export function bodyPanels(cfg, steelCm) {
   };
 }
 
+// Місце під комір на кришці чи задній стінці: радіус на 8 % більший за трубу.
+export const collarRCm = (flueDiaCm) => flueDiaCm / 2 * 1.08;
 // Комір - короткий патрубок зі сталі 3 мм, у який вставляють трубу димоходу: люфт 2 мм, посадка не менше 50 мм. dia - Ø труби.
 export const COLLAR_H_CM = 6;
 export function flueCollarLayout(dia) {
@@ -852,7 +835,7 @@ export function rearShieldLayout(cfg, steelCm) {
 export const SMOKE_WALL_MIN_H_CM = 2;
 export function gasPathLayout(cfg, steelCm) {
   if (isFrameBaffle(cfg)) return null;
-  const w = +cfg.dimensions.widthCm, d = +cfg.dimensions.depthCm, dia = +cfg.chimney.diameterCm, collarR = dia / 2 * 1.08;
+  const w = +cfg.dimensions.widthCm, d = +cfg.dimensions.depthCm, dia = +cfg.chimney.diameterCm, collarR = collarRCm(dia);
   const innerW = Math.max(10, w - steelCm * 2), chimZ = flueAxisZ(cfg), top = plateBaffleLayout(cfg, steelCm), shelfY = smokeHoodY(cfg, steelCm);
   const wallZ = chimZ + collarR + steelCm, needCm = Math.PI * dia ** 2 / 4 / innerW;
   const wallHCm = Math.max(SMOKE_WALL_MIN_H_CM, Math.min((shelfY - top.yCm) * 0.55, shelfY - top.topYAt(wallZ) - needCm));
@@ -1214,7 +1197,7 @@ export function intakeSlideLayout(intake) {
 }
 // Відношення щілини до отворів: у пластини сталий множник, у рами - з розмірів труб (потрібне фізиці).
 export const intakeSlotRatio = (cfg) => {
-  if (!isFrameBaffle(cfg)) return INTAKE_SLOT_RATIO;
+  if (!isFrameBaffle(cfg)) return SIZING.slotRatio;
   const { bore, L } = frameDuct(cfg);
   return bore * (bore - 0.4) / Math.max(0.1, L.holes.areaCm2);
 };
@@ -1232,7 +1215,7 @@ export function bottomIntakeGeometry(cfg) {
   const manifoldH = clamp(safeNum(cfg?.secondaryAir?.manifoldHeightCm, 4), 2, 10);
   const enabled = cfg?.secondaryAir?.bottomIntake !== false;
   const holesCm2 = secondaryHolePattern(cfg).areaCm2;
-  const targetSlotCm2 = holesCm2 * INTAKE_SLOT_RATIO;
+  const targetSlotCm2 = holesCm2 * SIZING.slotRatio;
 
   // Глибину поперечного колектора задає НІЖКА: він мусить пройти позаду неї.
   // 6 − 2.5 − 0.5 = 3.0 см вільної смуги вздовж задньої кромки.
@@ -1352,6 +1335,19 @@ export function newDesignChecked(cfg) {
     && (!isFrameBaffle(cfg) || (near(cfg.baffle.heightCm, FRAME_CHECKED_BAFFLE.heightCm) && cfg.secondaryAir.holeCount === FRAME_CHECKED_BAFFLE.holes));
 }
 
+// Ø труби за об'ємом топки: між цими межами вона не вузька й не завелика. Автопроєкт бере середину, validateConfig перевіряє межі.
+export function flueCorridorCm(cfg) {
+  const steelCm = (+cfg.materials.steelThicknessMm || 5) / 10, ins = cfg.thermal?.insulationThicknessCm;
+  const linerCm = cfg.materials.firebrickThicknessCm + (ins == null ? 3 : +ins);
+  const inner = (outer) => Math.max(10, outer - steelCm * 2 - linerCm * 2);
+  const innerH = Math.max(10, Math.min(baffleEffectiveHeightCm(cfg), +cfg.dimensions.heightCm) - steelCm - linerCm);
+  const liters = (inner(+cfg.dimensions.widthCm) * inner(+cfg.dimensions.depthCm) * innerH) / 1000;
+  return {
+    minCm: Math.max(SIZING.flueMinCm, Math.min(SIZING.flueMinTopCm, SIZING.flueMinBase + liters * SIZING.flueMinPerL)),
+    maxCm: Math.max(SIZING.flueMaxLowCm, Math.min(SIZING.flueMaxCm, SIZING.flueMaxBase + liters * SIZING.flueMaxPerL)),
+  };
+}
+
 export function validateConfig(cfg) {
   const errors = [];
   const warnings = [];
@@ -1378,16 +1374,8 @@ export function validateConfig(cfg) {
     warnings.push({ code: 'BAFFLE_GAP_LARGE', values: { gap: cfg.baffle.frontGapCm } });
   }
   // Двостороння перевірка димоходу: замала труба (ризик CO/димлення) і завелика (креозот).
-  const thermalFlue = cfg.thermal || {};
-  const insFlue = thermalFlue.insulationThicknessCm == null ? 3 : +thermalFlue.insulationThicknessCm;
-  const linerFlue = cfg.materials.firebrickThicknessCm + insFlue;
-  const fbW = Math.max(10, cfg.dimensions.widthCm - steelCm * 2 - linerFlue * 2);
-  const fbD = Math.max(10, cfg.dimensions.depthCm - steelCm * 2 - linerFlue * 2);
-  const fbH = Math.max(10, Math.min(baffleEffectiveHeightCm(cfg), cfg.dimensions.heightCm) - steelCm - linerFlue);
-  const flueLiters = (fbW * fbD * fbH) / 1000;
+  const { minCm: flueMinCm, maxCm: flueMaxCm } = flueCorridorCm(cfg);
   const flueDiaCm = cfg.chimney.diameterCm + steelCm; // внутрішній Ø (труба + стінка)
-  const flueMinCm = Math.max(10, Math.min(18, 11 + flueLiters * 0.03));
-  const flueMaxCm = Math.max(14, Math.min(25, 17 + flueLiters * 0.05));
   if (flueDiaCm < flueMinCm) {
     warnings.push({ code: 'CHIMNEY_NARROW', values: { diameter: cfg.chimney.diameterCm, min: +flueMinCm.toFixed(1) } });
   }
@@ -1428,7 +1416,7 @@ export function validateConfig(cfg) {
   // Найнижчі корпуси: заслінка не піднімається повністю навіть під найнижчими дверцятами.
   if (!isTubeDoor(cfg) && doorH <= 20 && primaryGateRoomCm(cfg, steelCm) < 0) warnings.push({ code: 'GATE_LOW', values: {} });
   if (wash && !wash.clearOfBaffle) warnings.push({ code: 'AIRWASH_HITS_BAFFLE', values: { door: cfg.door.heightCm } });
-  const hoodDepth = (cfg.dimensions.depthCm / 2 - steelCm) - (cfg.chimney.diameterCm / 2 * 1.08) - 1.5 - flueAxisZ(cfg);
+  const hoodDepth = (cfg.dimensions.depthCm / 2 - steelCm) - collarRCm(cfg.chimney.diameterCm) - 1.5 - flueAxisZ(cfg);
   if (!frame && hoodDepth < 5) warnings.push({ code: 'GAS_HOOD_TIGHT', values: { depth: +hoodDepth.toFixed(1) } });
 
   // Нижній вхід secondary. Це ПОПЕРЕДЖЕННЯ, а не помилка: піч без каналу

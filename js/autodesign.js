@@ -2,8 +2,8 @@
 // Користувач задає лише зовнішні габарити, дверцята і матеріали.
 // Усе інше (бафль, повітряні отвори, канали, ізоляція, димохід) рахується тут.
 import {
-  normalizeConfig, sizeSecondaryHoles, primaryGateRoomCm, doorMaxCm, secondaryHoleSpanCm, secondaryHolePattern, SECONDARY_AREA_PER_LITER_CM2,
-  isFrameBaffle, isTubeDoor, BAFFLE_FRAME, TUBE_DOOR, tubeDoorMaxCm, baffleFrameLayout, baffleEffectiveHeightCm, sizeFrameHoles,
+  normalizeConfig, sizeSecondaryHoles, primaryGateRoomCm, doorMaxCm, secondaryHoleSpanCm, secondaryHolePattern, flueCorridorCm,
+  isFrameBaffle, isTubeDoor, BAFFLE_FRAME, TUBE_DOOR, tubeDoorMaxCm, baffleFrameLayout, sizeFrameHoles,
 } from './config.js';
 import { optimizeConfig } from './physics-model.js';
 
@@ -56,7 +56,7 @@ export function designInternals(cfg, options = {}) {
   cfg.primaryAir.holeSpacingCm = clamp(round((w - 6) / Math.max(1, cfg.primaryAir.holeCount - 1), 1), 2, 8);
 
   // Secondary: поперечна SS-труба з отворами; кількість і Ø масштабуються від
-  // топки (sizeSecondaryHoles у config.js — там же й обґрунтування 0.082 см²/л).
+  // топки (sizeSecondaryHoles у config.js, норма на літр - SIZING.baffleCm2PerL).
   // Було «~1% об'єму топки, стеля 4 см²» → 15×Ø3 мм = 1.06 см² на Standard,
   // тобто 2.7 % площі всіх входів повітря: повзунок повітря бафля рухав
   // λ 2.01→2.46, чого залізо з такими отворами фізично дати не могло.
@@ -129,7 +129,7 @@ export function designInternals(cfg, options = {}) {
   }
   if (frame) {
     // Рама: отвори - під об'єм топки під нею самою (окрема оцінка об'єму, як у пластини, тут не потрібна).
-    Object.assign(cfg.secondaryAir, sizeFrameHoles(cfg, SECONDARY_AREA_PER_LITER_CM2));
+    Object.assign(cfg.secondaryAir, sizeFrameHoles(cfg));
     cfg.secondaryAir.holeSpacingCm = secondaryHolePattern(cfg).pitchCm;
     cfg.chimney.diameterCm = chimneyDiameterFor(cfg);
     return normalizeConfig(cfg);
@@ -145,12 +145,8 @@ export function designInternals(cfg, options = {}) {
   const baffleMax = +cfg.dimensions.heightCm - Math.max(steelCmN * 3, steelCmN * 2 + refrT) - 0.5;
   cfg.baffle.heightCm = clamp(+cfg.baffle.heightCm || 20, 20, Math.max(20, round(baffleMax, 1)));
 
-  // Діаметр труби — середина того самого коридору [flueMinCm, flueMaxCm],
-  // який config.js:validateConfig рахує з обсягу топки (та сама формула).
-  // Рахуємо тут, а не на початку функції, бо коридор залежить від фінальної
-  // висоти бафля (topка вище бафля вже не рахується як об'єм топки), і без
-  // цього автопідбір діаметра й валідатор регулярно сперечались одне з одним
-  // (CHIMNEY_NARROW/CHIMNEY_LARGE навіть на «нормальних» печах).
+  // Діаметр труби — середина того самого коридору, який перевіряє validateConfig (flueCorridorCm). Рахуємо тут, а не на
+  // початку функції, бо він залежить від остаточної висоти бафля: топка над ним уже не топка.
   cfg.chimney.diameterCm = chimneyDiameterFor(cfg);
 
   return normalizeConfig(cfg);
@@ -160,16 +156,7 @@ export function designInternals(cfg, options = {}) {
 const FLUE_SIZES_CM = [10, 11, 12, 13, 15, 16, 18, 20, 25];
 
 function chimneyDiameterFor(cfg) {
-  const w = +cfg.dimensions.widthCm, d = +cfg.dimensions.depthCm, h = +cfg.dimensions.heightCm;
-  const steelCm = (+cfg.materials.steelThicknessMm || 5) / 10;
-  const linerFlue = cfg.materials.firebrickThicknessCm + cfg.thermal.insulationThicknessCm;
-  const fbW = Math.max(10, w - steelCm * 2 - linerFlue * 2);
-  const fbD = Math.max(10, d - steelCm * 2 - linerFlue * 2);
-  const fbH = Math.max(10, Math.min(baffleEffectiveHeightCm(cfg), h) - steelCm - linerFlue);
-  const flueLiters = (fbW * fbD * fbH) / 1000;
-  const flueMinCm = Math.max(10, Math.min(18, 11 + flueLiters * 0.03));
-  const flueMaxCm = Math.max(14, Math.min(25, 17 + flueLiters * 0.05));
-  const mid = (flueMinCm + flueMaxCm) / 2 - steelCm;
+  const { minCm, maxCm } = flueCorridorCm(cfg), mid = (minCm + maxCm) / 2 - (+cfg.materials.steelThicknessMm || 5) / 10;
   if (isFrameBaffle(cfg)) return FLUE_SIZES_CM.reduce((best, s) => (s <= mid ? s : best), FLUE_SIZES_CM[0]);
   return clamp(Math.round(mid * 2) / 2, 10, 25);
 }

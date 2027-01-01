@@ -172,8 +172,8 @@ const steps = {
     // повертає камеру, а відстань вирівнює аж повне перемалювання, тож її картинку після нього не порівнюємо.
     const changed = async (id, what) => { await view(id, 'після'); ok(!await same2('до', 'після'), `${id}: ${what} нічого не міняє`); if (id === 'cameraTargetYCm') return; await repaint(); await view(id, 'усе'); ok(await same2('після', 'усе'), `${id}: ${what} оновлює не все`); };
     await view('widthCm', 'до'); await view('widthCm', 'після'); ok(await same2('до', 'після'), 'та сама піч виглядає по-різному');
-    // Цих на такій картинці не видно: рух стрілок, дрібні точки; excludeStartUp діє лише з журналом (нижче); washAsSecondary для печей із панелі не міняє нічого.
-    const unseen = ['animateFlow', 'aeroFlow', 'excludeStartUp', 'washAsSecondary'], needs = { volumeM3: 'volume', areaM2: 'area', ceilingM: 'area' };
+    // Цих на такій картинці не видно: рух стрілок, дрібні точки; excludeStartUp діє лише з журналом (нижче).
+    const unseen = ['animateFlow', 'aeroFlow', 'excludeStartUp'], needs = { volumeM3: 'volume', areaM2: 'area', ceilingM: 'area' };
     const sliders = await ids('#panel input[type=range], #panel input[type=color]'), ticks = await ids('#panel input[type=checkbox]'), lists = (await ids('#panel select')).filter((id) => id !== 'modelPreset');
     ok(sliders.length >= 35 && lists.length >= 10 && ticks.length >= 15, `полів замало: ${sliders.length}, ${lists.length}, ${ticks.length}`);
     for (const id of ticks) { await view(id, 'до'); await press(id); if (unseen.includes(id)) await look('після'); else await changed(id, 'прапорець'); await press(id); }
@@ -347,11 +347,11 @@ const steps = {
     await choose('chimneyOutlet', 'rear'); ok(await baffle() !== top, 'задній вихід не опустив раму'); await choose('chimneyOutlet', 'top'); same(await baffle(), top, 'рама після повернення');
   },
   async 'дверцята без скла'() {
-    await reset(); const look2 = () => page.run((all) => all.filter((id) => document.getElementById(id).disabled).join(' '), ['airWashIntakePct', 'airWashIntakePct-v', 'washAsSecondary', 'glassColor', 'glassTempC', 'glassTempC-v']);
+    await reset(); const look2 = () => page.run((all) => all.filter((id) => document.getElementById(id).disabled).join(' '), ['airWashIntakePct', 'airWashIntakePct-v', 'glassColor', 'glassTempC', 'glassTempC-v']);
     same(await look2(), '', 'вимкнено зі склом'); ok((await words('modeHint')).includes(` ${uk.airShortGlass} `) && (await words('testBurnResult')).includes(uk.tbShortGlass), 'зі склом немає повітря чи температури скла');
     // Скло гарячіше за верх печі - дивний вимір; без скла про нього не йдеться.
     const odd = TB_TXT.uk.TB_TEMP_ORDER({ glass: 600, top: 300 }), seen = async () => (await words('testBurnResult')).includes(odd); await choose('stoveTopTempC', '300'); await choose('glassTempC', '600'); ok(await seen(), 'немає зауваження про T скла');
-    await press('doorGlass'); ok(!await seen(), 'зауваження про T скла без скла'); same(await look2(), 'airWashIntakePct airWashIntakePct-v washAsSecondary glassColor glassTempC glassTempC-v', 'вимкнено без скла');
+    await press('doorGlass'); ok(!await seen(), 'зауваження про T скла без скла'); same(await look2(), 'airWashIntakePct airWashIntakePct-v glassColor glassTempC glassTempC-v', 'вимкнено без скла');
     ok(!(await words('modeHint')).includes(uk.airShortGlass) && !(await words('testBurnResult')).includes(uk.tbShortGlass) && await page.run(() => !document.getElementById('airNoGlass').hidden && document.getElementById('m-airwash-area').textContent === '—'), 'без скла лишилось повітря чи температура скла');
     await press('doorGlass');
   },

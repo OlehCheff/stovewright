@@ -2,7 +2,7 @@
 // Розміри деталей рахуються за тими ж формулами, що й у stove-builder.js,
 // щоб специфікація збігалася з 3D-моделлю 1:1.
 import { PhysicsModel } from './physics-model.js';
-import { doorOpening, DOOR_OVERLAP_CM, rearOutletLayout, cleanoutPortLayout, primaryOvalLayout, intakeSlideLayout, bottomIntakeGeometry, secondaryRiserLayout, airWashLayout, AIR_WASH_BEND_R_CM, AIR_WASH_RIB_H_CM, hasDoorGlass, secondaryHolePattern, baffleAngleSizeCm, LEG_SIZE_CM, TUBE_DOOR, isFrameBaffle, isTubeDoor, baffleFrameLayout, frameLiningLayout, flueAxisZ, secondaryTubeOdCm, tertiaryLayout, wallFlueLayout, catalystLayout, sideShieldHCm, plateBaffleLayout, bodyPanels, flueCollarLayout, flueBellLayout, gasPathLayout, plateLiningLayout, stripDoorLayout, STRIP_DOOR, rearShieldLayout, shellLipCm, shellWeldA, SHIELD_Y0_CM, SHIELD_HATCH_R_CM, SHIELD_POSTS, SECONDARY_TUBE_WALL_CM } from './config.js';
+import { doorOpening, DOOR_OVERLAP_CM, collarRCm, rearOutletLayout, cleanoutPortLayout, primaryOvalLayout, intakeSlideLayout, bottomIntakeGeometry, secondaryRiserLayout, airWashLayout, AIR_WASH_BEND_R_CM, AIR_WASH_RIB_H_CM, hasDoorGlass, secondaryHolePattern, baffleAngleSizeCm, LEG_SIZE_CM, TUBE_DOOR, isFrameBaffle, isTubeDoor, baffleFrameLayout, frameLiningLayout, flueAxisZ, secondaryTubeOdCm, tertiaryLayout, wallFlueLayout, catalystLayout, sideShieldHCm, plateBaffleLayout, bodyPanels, flueCollarLayout, flueBellLayout, gasPathLayout, plateLiningLayout, stripDoorLayout, STRIP_DOOR, rearShieldLayout, shellLipCm, shellWeldA, SHIELD_Y0_CM, SHIELD_HATCH_R_CM, SHIELD_POSTS, SECONDARY_TUBE_WALL_CM } from './config.js';
 import { NAME_EN_FRAME, addFrameWelds, addTubeDoorWelds, addFrameFits, addFrameBaffleParts, addLiningParts, addTubeDoorParts, addIntakeSlideParts, addTubeGateParts, tubeGateNote, addFastenerParts } from './bom-frame.js';
 import {
   ISO2768_M, tolFor, steelStrain, stainlessStrain, fireclayStrain,
@@ -94,7 +94,7 @@ export function bomGeometry(cfg) {
   const frameT = cfg.door.frameThicknessCm;
   const baffleGap = isFrameBaffle(cfg) ? baffleFrameLayout(cfg).passage : Math.min(cfg.baffle.frontGapCm, innerD * 0.45);
   const baffleDepth = Math.max(8, innerD - baffleGap);
-  const chimR = cfg.chimney.diameterCm / 2, chimZ = flueAxisZ(cfg), collarR = chimR * 1.08;
+  const chimR = cfg.chimney.diameterCm / 2, chimZ = flueAxisZ(cfg), collarR = collarRCm(cfg.chimney.diameterCm);
   const bell = flueBellLayout(cfg, steelCm), gas = gasPathLayout(cfg, steelCm), sleeve = flueCollarLayout(cfg.chimney.diameterCm), panels = bodyPanels(cfg, steelCm);
   const angleLen = clampBom(innerD * 0.5, 6, 24);
   const { legCm: angleLegCm, tCm: angleTCm } = baffleAngleSizeCm(cfg);

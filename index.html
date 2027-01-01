@@ -32,13 +32,13 @@
 <link rel="modulepreload" href="./js/ui/state.js"><link rel="modulepreload" href="./js/ui/views.js"><link rel="modulepreload" href="./js/autodesign.js">
 <link rel="modulepreload" href="./js/bom-frame.js"><link rel="modulepreload" href="./js/bom.js"><link rel="modulepreload" href="./js/calibration.js">
 <link rel="modulepreload" href="./js/config.js"><link rel="modulepreload" href="./js/cutlayout.js"><link rel="modulepreload" href="./js/drawing.js">
-<link rel="modulepreload" href="./js/exporters.js"><link rel="modulepreload" href="./js/filenames.js"><link rel="modulepreload" href="./js/frame-geometry.js">
-<link rel="modulepreload" href="./js/html.js"><link rel="modulepreload" href="./js/i18n.js"><link rel="modulepreload" href="./js/journal.js">
-<link rel="modulepreload" href="./js/link.js"><link rel="modulepreload" href="./js/persist.js"><link rel="modulepreload" href="./js/physics-model.js">
-<link rel="modulepreload" href="./js/production.js"><link rel="modulepreload" href="./js/room.js"><link rel="modulepreload" href="./js/safety.js">
-<link rel="modulepreload" href="./js/sanitize.js"><link rel="modulepreload" href="./js/spec.js"><link rel="modulepreload" href="./js/stove-builder.js">
-<link rel="modulepreload" href="./js/stove-frame.js"><link rel="modulepreload" href="./js/temperatures.js"><link rel="modulepreload" href="./js/test-burn.js">
-<link rel="modulepreload" href="./js/thresholds.js"><link rel="modulepreload" href="./js/toast.js">
+<link rel="modulepreload" href="./js/estimates.js"><link rel="modulepreload" href="./js/exporters.js"><link rel="modulepreload" href="./js/filenames.js">
+<link rel="modulepreload" href="./js/frame-geometry.js"><link rel="modulepreload" href="./js/html.js"><link rel="modulepreload" href="./js/i18n.js">
+<link rel="modulepreload" href="./js/journal.js"><link rel="modulepreload" href="./js/link.js"><link rel="modulepreload" href="./js/persist.js">
+<link rel="modulepreload" href="./js/physics-model.js"><link rel="modulepreload" href="./js/production.js"><link rel="modulepreload" href="./js/room.js">
+<link rel="modulepreload" href="./js/safety.js"><link rel="modulepreload" href="./js/sanitize.js"><link rel="modulepreload" href="./js/spec.js">
+<link rel="modulepreload" href="./js/stove-builder.js"><link rel="modulepreload" href="./js/stove-frame.js"><link rel="modulepreload" href="./js/temperatures.js">
+<link rel="modulepreload" href="./js/test-burn.js"><link rel="modulepreload" href="./js/thresholds.js"><link rel="modulepreload" href="./js/toast.js">
 </head>
 <body>
 <div id="canvas-container"><ul id="legend3d" hidden><li class="wood" data-i18n="phiPrimary">Повітря під дрова</li><li class="baffle" data-i18n="phiSecondary">Повітря бафля</li><li class="glass" data-i18n="phiWash">Повітря на скло</li><li class="gas" data-i18n="legendGas">Гарячі гази</li></ul></div>
@@ -210,7 +210,6 @@
       </select></div>
     <div class="row" id="connectorRow"><label for="chimneyConnectorLengthCm" data-i18n="connectorLength">Горизонтальний патрубок</label><output id="chimneyConnectorLengthCm-v"></output><input type="range" id="chimneyConnectorLengthCm" data-path="chimney.connectorLengthCm" data-unit="unitCm" min="15" max="150" step="5"></div>
     <div class="hint" id="outletVerdict"></div>
-    <div class="row check"><input type="checkbox" id="washAsSecondary" data-path="combustion.washAsSecondary" data-then="numbers"><label for="washAsSecondary" data-i18n="washAsSecondary">Повітря на скло теж допалює дим</label></div>
     <div class="row check"><input type="checkbox" id="bottomIntake" data-path="secondaryAir.bottomIntake"><label for="bottomIntake" data-i18n="bottomIntake">Нижній вхід повітря бафля (повзун спереду)</label></div>
     <div class="row check"><input type="checkbox" id="tertiaryEnabled" data-path="combustion.tertiary.enabled"><label for="tertiaryEnabled" data-i18n="tertiaryEnabled">Третинне повітря</label></div>
     <div class="row"><label for="tertiaryHoleCount" data-i18n="tertiaryHoles">Отворів третинного повітря</label><output id="tertiaryHoleCount-v"></output><input type="range" id="tertiaryHoleCount" data-path="combustion.tertiary.holeCount" min="2" max="30" step="1"></div>

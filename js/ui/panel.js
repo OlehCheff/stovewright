@@ -27,7 +27,7 @@ painter('controls', () => {
   byId('toggleExplode').textContent = t(config.explode.enabled ? 'assemble' : 'explode');
   // Дверцята без скла: повітря на скло, колір скла й вимір T скла нічого не змінюють, тож вимкнені.
   const glass = hasDoorGlass(config);
-  for (const id of ['airWashIntakePct', 'airWashIntakePct-v', 'washAsSecondary', 'glassColor', 'glassTempC', 'glassTempC-v']) byId(id).disabled = !glass;
+  for (const id of ['airWashIntakePct', 'airWashIntakePct-v', 'glassColor', 'glassTempC', 'glassTempC-v']) byId(id).disabled = !glass;
   byId('airNoGlass').hidden = glass;
 });
 // Значення біля повзунка: число в полі, одиниця поруч; для кольору - його код текстом.

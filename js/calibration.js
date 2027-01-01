@@ -2,7 +2,8 @@
 // Ідея: кожен тест дає відношення measured/predicted. Ми рахуємо глобальний
 // масштаб і поправку на режим, але з демпфуванням (shrinkage), щоб не
 // перенавчитися на малій вибірці. Це чесніше, ніж точне підганяння під 3 точки.
-import { PhysicsModel, MODEL_VERSION } from './physics-model.js';
+import { CALIBRATION, MODEL_VERSION } from './estimates.js';
+import { PhysicsModel } from './physics-model.js';
 import { OPERATION_MODES } from './config.js';
 
 const MODES = OPERATION_MODES;
@@ -15,7 +16,7 @@ const recomputeUncal = (cfg) => PhysicsModel.evaluate({
 }).metrics.heatOutputKw;
 
 export function emptyCalibration() {
-  return { enabled: false, damping: 0.75, globalScale: 1, modeScale: {}, samples: 0, updated: null, modelVersion: null };
+  return { enabled: false, damping: CALIBRATION.damping, globalScale: 1, modeScale: {}, samples: 0, updated: null, modelVersion: null };
 }
 
 // Чи калібрування зроблене проти ПОТОЧНОЇ версії моделі. Без версії (збережене до
@@ -26,7 +27,7 @@ export function isCalibrationCurrent(cal) {
 
 // entries: [{ mode, predictedKw, measuredKw }, ...]
 export function calibrateFromLog(entries, options = {}) {
-  const damping = clamp(options.damping == null ? 0.75 : +options.damping, 0, 1);
+  const damping = clamp(options.damping == null ? CALIBRATION.damping : +options.damping, 0, 1);
   const excludeStartUp = options.excludeStartUp === true;
   const ratiosByMode = {};
   const all = [];
@@ -47,7 +48,7 @@ export function calibrateFromLog(entries, options = {}) {
   for (const [m, arr] of Object.entries(ratiosByMode)) {
     const modeRatio = mean(arr);
     // демпфування: тягнемо поправку до 1, затискаємо в межах ±20%
-    modeScale[m] = round(clamp(1 + damping * (modeRatio / globalScale - 1), 0.8, 1.2), 4);
+    modeScale[m] = round(clamp(1 + damping * (modeRatio / globalScale - 1), CALIBRATION.modeMin, CALIBRATION.modeMax), 4);
   }
 
   return {
@@ -101,7 +102,7 @@ export function detectJournalDesync(log, evalFn) {
     if (e.config.testBurn?.woodMoisturePct == null) { count++; continue; }
     try {
       const cur = evaluate(e.config);
-      if (Number.isFinite(cur) && Math.abs(cur - p) / p > 0.02) count++;
+      if (Number.isFinite(cur) && Math.abs(cur - p) / p > CALIBRATION.oldRecord) count++;
     } catch { /* geometry mismatch */ }
   }
   return { count, samples };
@@ -125,6 +126,9 @@ export function refreshLogPredictions(log, evalFn) {
   });
 }
 
+// Режими, поправка яких уперлася в межу: проб мало або вони суперечать одна одній.
+export const clampedModes = (calibration) => Object.entries(calibration?.modeScale || {}).filter(([, v]) => v <= CALIBRATION.modeMin + 1e-4 || v >= CALIBRATION.modeMax - 1e-4).map(([m]) => m);
+
 // Статистика для UI: що було і що стало після калібрування.
 export function evaluateCalibration(entries, calibration) {
   let beforeSum = 0, afterSum = 0, beforeMax = 0, afterMax = 0, n = 0;
@@ -142,12 +146,7 @@ export function evaluateCalibration(entries, calibration) {
     rows.push({ mode: e.mode, measuredKw: m, predictedKw: p, before, after });
   }
   if (!n) return null;
-  const clamped = [];
-  if (calibration && calibration.modeScale) {
-    for (const [m, v] of Object.entries(calibration.modeScale)) {
-      if (v <= 0.8001 || v >= 1.1999) clamped.push(m);
-    }
-  }
+  const clamped = clampedModes(calibration);
   return {
     samples: n,
     beforeMeanAbsPct: round(beforeSum / n, 2),

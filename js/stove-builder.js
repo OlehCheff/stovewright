@@ -1,6 +1,6 @@
 // Побудова печі: чиста функція (THREE, cfg) → { group, refs }. Без глобалів.
 import * as THREE from 'three';
-import { shellLipCm, wallFlueLayout, tertiaryLayout, catalystLayout, doorOpening, rearOutletLayout, cleanoutPortLayout, primaryOvalLayout, intakeSlideLayout, bottomIntakeGeometry, secondaryHolePattern, baffleAngleSizeCm, primaryGateLiftCm, flueBellLayout, gasPathLayout, plateLiningLayout, frameLiningLayout, STRIP_DOOR, stripDoorLayout, rearShieldLayout, sideShieldHCm, flueCollarLayout, SHIELD_Y0_CM, SHIELD_HATCH_R_CM, secondaryRiserLayout, airWashLayout, hasDoorGlass, doorGlassSize, legFootprints, isFrameBaffle, isTubeDoor, flueAxisZ, doorCenterY, LEG_SIZE_CM, HEAT_SHIELD_OFFSET_CM } from './config.js';
+import { shellLipCm, wallFlueLayout, tertiaryLayout, catalystLayout, doorOpening, collarRCm, rearOutletLayout, cleanoutPortLayout, primaryOvalLayout, intakeSlideLayout, bottomIntakeGeometry, secondaryHolePattern, baffleAngleSizeCm, primaryGateLiftCm, flueBellLayout, gasPathLayout, plateLiningLayout, frameLiningLayout, STRIP_DOOR, stripDoorLayout, rearShieldLayout, sideShieldHCm, flueCollarLayout, SHIELD_Y0_CM, SHIELD_HATCH_R_CM, secondaryRiserLayout, airWashLayout, hasDoorGlass, doorGlassSize, legFootprints, isFrameBaffle, isTubeDoor, flueAxisZ, doorCenterY, LEG_SIZE_CM, HEAT_SHIELD_OFFSET_CM } from './config.js';
 import { buildFrameBaffle, buildLining, buildTubeDoor } from './stove-frame.js';
 
 function mat(cache, key, make) {
@@ -129,7 +129,7 @@ export function buildStove(cfg, cache = new Map()) {
   // верх з вирізом під димохід: 4 планки навколо коміра (щільне з'єднання, без z-fight)
   const chimR = cfg.chimney.diameterCm / 2;
   const chimZ = flueAxisZ(cfg);
-  const collarR = chimR * 1.08, sleeve = flueCollarLayout(cfg.chimney.diameterCm);
+  const collarR = collarRCm(cfg.chimney.diameterCm), sleeve = flueCollarLayout(cfg.chimney.diameterCm);
   const topY = h - steelT / 2;
   // Вісь і низ ВЕРТИКАЛЬНОЇ ділянки труби — спільні для геометрії, стрілок
   // потоку, диму й теплової зони димоходу. Верх труби (topAbs) однаковий для
@@ -734,7 +734,7 @@ export function buildStove(cfg, cache = new Map()) {
   } else if (route === 'wall') {
     // Верхній вихід у стінний димохід: підйом над кришкою → коліно назад →
     // горизонталь над піччю → коліно вгору. Саме ці 2 повороти й зайву трубу
-    // в кімнаті рахує фізика (OUTLET_TURNS.wall.top = 2).
+    // в кімнаті рахує фізика (FLUE.turns.wall.top = 2).
     addPipe(wallRiseCm, chimneyBaseY + wallRiseCm / 2, chimZ);
     const runLen = Math.abs(chimZ - flueRiserZ);
     addPipe(runLen, flueRiserY0, (chimZ + flueRiserZ) / 2, chimR, 'z');

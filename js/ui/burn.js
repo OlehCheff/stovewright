@@ -1,8 +1,9 @@
 // Тестове горіння: підсумок вашого виміру, журнал тестів і калібрування моделі за журналом.
 import { defaultConfig, hasDoorGlass, normalizeConfig } from '../config.js';
-import { MODEL_VERSION, PhysicsModel } from '../physics-model.js';
+import { MODEL_VERSION } from '../estimates.js';
+import { PhysicsModel } from '../physics-model.js';
 import { checkTestBurnPlausibility, computeTestBurnCore } from '../test-burn.js';
-import { calibrateFromLog, configSnapshot, detectJournalDesync, emptyCalibration, evaluateCalibration, isCalibrationCurrent, mergeCalibration, refreshLogPredictions } from '../calibration.js';
+import { calibrateFromLog, clampedModes, configSnapshot, detectJournalDesync, emptyCalibration, evaluateCalibration, isCalibrationCurrent, mergeCalibration, refreshLogPredictions } from '../calibration.js';
 import { appendEntry, csvDate, csvField, JOURNAL_KEY, JOURNAL_MAX, parseJournal } from '../journal.js';
 import { USER_TEMPS } from '../temperatures.js';
 import { TB_TXT } from '../i18n.js';
@@ -111,7 +112,7 @@ painter('journal', () => {
       : html`<span class="sub">${t('calibrationNeedsLog')}</span>`);
     return;
   }
-  const modes = Object.entries(cal.modeScale), clamped = modes.filter(([, v]) => v <= 0.8001 || v >= 1.1999).map(([m]) => m);
+  const modes = Object.entries(cal.modeScale), clamped = clampedModes(cal);
   const scales = modes.filter(([, v]) => Math.abs(v - 1) > 0.001).map(([m, v]) => ` · ${modeText(m)} ×${v}${clamped.includes(m) ? ` (${t('calClamped')})` : ''}`);
   setHtml(target, html`<b>${t('calibrationApplied')}</b> · ${stats.samples} ${t('calibrationSamples')}${cal.excludeStartUp ? ` (${t('calExcludeStartUp')})` : ''}<br>
     ${t('calibrationGlobal')}: ×${cal.globalScale}${scales}${clamped.length ? html`<br><span class="sub">${t('calClampedNote')} ${clamped.map(modeText).join(', ')}</span>` : ''}<br>

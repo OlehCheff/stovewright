@@ -1,5 +1,5 @@
 // Чисті розрахунки Test Burn (без DOM): ККД з виміряного тепла і перевірка правдоподібності вводу.
-import { EFF_MAX_PCT } from './physics-model.js';
+import { EFF } from './estimates.js';
 import { TB_BURN_HOURS_MIN, TB_FUEL_POWER_RATIO_MAX, TB_MEASURED_POWER_RATIO } from './thresholds.js';
 
 // predicted — результат PhysicsModel.evaluate(config); test — config.testBurn.
@@ -32,7 +32,7 @@ export function checkTestBurnPlausibility(r, { hasGlass = true } = {}) {
   const { predicted, test } = r;
   if (r.hasMeasurement) {
     if (r.overUnity) out.push({ code: 'TB_OVER_UNITY', severity: 'error', values: { eff: r.measuredEfficiencyRawPct } });
-    else if (r.measuredEfficiencyRawPct > EFF_MAX_PCT) out.push({ code: 'TB_EFF_HIGH', severity: 'warn', suspect: true, values: { eff: r.measuredEfficiencyRawPct, max: EFF_MAX_PCT } });
+    else if (r.measuredEfficiencyRawPct > EFF.totalMax) out.push({ code: 'TB_EFF_HIGH', severity: 'warn', suspect: true, values: { eff: r.measuredEfficiencyRawPct, max: EFF.totalMax } });
     if (r.fuelBasis === 'recommended') out.push({ code: 'TB_FUEL_AUTO', severity: 'info', values: { kg: r.loadKg } });
   }
   if (r.fuelBasis === 'manual' && r.loadKg > predicted.metrics.maxLoadKg) {

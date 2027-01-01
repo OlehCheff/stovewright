@@ -1,6 +1,7 @@
 // Підбір печі під приміщення: потрібна потужність з об'єму/площі та призначення,
 // далі автопідбір габаритів (з внутрішньою геометрією під макс. ККД).
 import { normalizeConfig, applyModePreset, applyModelPreset, MODEL_PRESETS, isFrameBaffle } from './config.js';
+import { ROOM_ENOUGH, ROOM_KW, ROOM_NEED } from './estimates.js';
 import { OVERSIZE_RATIO } from './thresholds.js';
 import { PhysicsModel } from './physics-model.js';
 import { designInternals } from './autodesign.js';
@@ -8,12 +9,11 @@ import { designInternals } from './autodesign.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const round = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
 
-// kwPerM3 — потрібна потужність на 1 м³; reserve — запас на прогрів і мороз
-// (середня смуга України). Значення — інженерні орієнтири, не сертифікація.
+// Скільки тепла треба на 1 м³ і який запас (ROOM_NEED) - у estimates.js; тут - режим, у якому піч гріє це приміщення.
 export const PURPOSES = {
-  sauna:    { labelKey: 'purposeSauna',    kwPerM3: 1 / 1.3, reserve: 1.15, mode: 'high',   minVol: 4,  maxVol: 60 },
-  room:     { labelKey: 'purposeRoom',     kwPerM3: 1 / 14,  reserve: 1.20, mode: 'medium', minVol: 20, maxVol: 500 },
-  workshop: { labelKey: 'purposeWorkshop', kwPerM3: 1 / 20,  reserve: 1.30, mode: 'high',   minVol: 30, maxVol: 1000 },
+  sauna:    { labelKey: 'purposeSauna',    ...ROOM_NEED.sauna,    mode: 'high',   minVol: 4,  maxVol: 60 },
+  room:     { labelKey: 'purposeRoom',     ...ROOM_NEED.room,     mode: 'medium', minVol: 20, maxVol: 500 },
+  workshop: { labelKey: 'purposeWorkshop', ...ROOM_NEED.workshop, mode: 'high',   minVol: 30, maxVol: 1000 },
 };
 
 // Поріг «піч завелика» (OVERSIZE_RATIO) живе в thresholds.js разом з іншими порогами.
@@ -32,7 +32,7 @@ export function roomVolume(room) {
 // санітарні межі, щоб число не було нулем чи абсурдом.
 export function requiredPowerKw(purpose, volumeM3) {
   const p = PURPOSES[purpose] || PURPOSES.room;
-  return clamp(volumeM3 * p.kwPerM3 * p.reserve, 0.2, 100);
+  return clamp(volumeM3 * p.kwPerM3 * p.reserve, ROOM_KW.min, ROOM_KW.max);
 }
 
 // Підбір габаритів: масштабуємо пропорційну форму і беремо найближчу потужність.
@@ -81,7 +81,7 @@ export function evaluateRoom(cfg) {
   }
   const actual = PhysicsModel.evaluate(refCfg).metrics.heatOutputKw;
   const ratio = target > 0 ? actual / target : 0;
-  const enough = actual >= target * 0.9;
+  const enough = actual >= target * ROOM_ENOUGH;
   return {
     volume: round(volume, 1),
     targetKw: round(target, 2),

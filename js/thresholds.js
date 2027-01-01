@@ -2,12 +2,30 @@
 // Жодних імпортів: модуль читають і physics-model.js, і i18n.js, і js/ui/, тож
 // число в тексті підказки й число в умові попередження беруться з ОДНОГО місця.
 // Усі значення — ОЦІНКИ моделі (REPORT §7), а не виміри; змінювати їх лише тут.
+// Числа, з яких модель рахує кВт, ККД і температури, - в estimates.js.
 
 export const EFFICIENCY_LOW_PCT = 58;   // INEFFICIENT_MODE: ККД < 58 % (крім overnight)
 export const CREOSOTE_WARN_C = 150;     // CREOSOTE_RISK warn: вихід труби < 150 °C
 export const CREOSOTE_DANGER_C = 100;   // CREOSOTE_RISK danger: вихід труби < 100 °C
 export const CONNECTOR_MAX_CM = 40;     // CONNECTOR_LONG: горизонтальний патрубок > 40 см (практична рекомендація, НЕ вимога норми)
 export const STEEL_THIN_MM = 4;         // OVERHEAT_RISK / STEEL_OVERHEAT: сталь ≤ 4 мм
+export const OVERHEAT_KW = 9;           // OVERHEAT_RISK: потужність > 9 кВт за тонкої сталі
+export const STEEL_HOT_C = 420;         // STEEL_OVERHEAT: корпус > 420 °C за тонкої сталі
+export const SMOKE_PRIMARY_PCT = 18;    // SMOKE_RISK: повітря до дров < 18 % ...
+export const SMOKE_SECONDARY_PCT = 20;  // ... і водночас повітря бафля < 20 %
+export const GLASS_GAP_CM = 0.9;        // DIRTY_GLASS: щілина повітря на скло < 0,9 см ...
+export const GLASS_FLAME = 0.75;        // ... і полум'я > 0,75 від повного
+export const WASH_JETS_MS = 2;          // AIRWASH_JETS: повітря на скло швидше за 2 м/с ...
+export const WASH_JETS_WIDTH_PCT = 80;  // ... крізь щілину, вужчу за 80 % дверцят
+export const WASH_COVER_MIN = 0.55;     // AIRWASH_LOW: покриття скла < 0,55 (крім overnight)
+export const DRAFT_WEAK_PA = 8;         // DRAFT_WEAK: тяга < 8 Па (≈ 0,03 in wc: нижня межа, яку ще пишуть у паспортах печей)
+export const DRAFT_WEAK_OVERNIGHT_PA = 4; // те саме для overnight: на ніч тяга природно 6-10 Па, і 8 Па попереджав би на кожній малій печі
+export const BAFFLE_GAP_MAX_CM = 12;    // BAFFLE_GAP (info): прохід перед пластиною > 12 см
+export const SECONDARY_COVER_MIN = { plate: 1.13, frame: 0.62 }; // SECONDARY_RESTRICTED: 1.13 = 0,62 / 0,55 - той самий поріг, бо заслінки на 55 % у залізі не було
+export const SECONDARY_COLD_C = 130;    // SECONDARY_COLD: повітря бафля холодніше за 130 °C
+export const STARTUP_LONG_H = 1.8;      // STARTUP_LONG (info): розпал довший за 1,8 год - у півтора раза довше за звичайні 0,7-1,2
+export const WET_WOOD_PCT = 22;         // WET_WOOD: вологість дров > 22 %
+
 export const BLANK_ALLOWANCE = 1.12;    // BOM: запас площі заготовок (×1.12 = +12 %), НЕ розкладка
 export const BLANK_ALLOWANCE_PCT = Math.round((BLANK_ALLOWANCE - 1) * 100); // для текстів/CSV
 
